@@ -1,0 +1,361 @@
+import Svg, { G, Path, Circle, Ellipse, Rect } from 'react-native-svg';
+
+// Icone disegnate del gioco: niente emoji, così sono uguali su iPhone, Android e web.
+// Ogni icona è un gruppo SVG in una griglia 100×100, con lo stesso contorno marrone scuro:
+// <Icon name="tomato" size={24} /> la disegna da sola; ICON[name]() la inserisce dentro un altro <Svg> (la pizza).
+
+const O = '#3b2417';   // contorno (legno scuro)
+const SW = 4;          // spessore del contorno
+const CREAM = '#fff4e0';
+const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
+const out = { stroke: O, strokeWidth: SW, strokeLinejoin: 'round' };
+
+// Linea con il bordo: prima una passata scura più larga, poi il colore sopra.
+const Stroke = ({ d, color, w }) => (
+  <G>
+    <Path d={d} stroke={O} strokeWidth={w + 2 * SW * 0.8} {...line} />
+    <Path d={d} stroke={color} strokeWidth={w} {...line} />
+  </G>
+);
+
+function starPath(cx, cy, ro, ri) {
+  let d = '';
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? ri : ro, a = -Math.PI / 2 + (i * Math.PI) / 5;
+    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
+  }
+  return d + 'Z';
+}
+const STAR = starPath(50, 54, 44, 20);
+
+// ---------- ingredienti (stesso ordine di T in data.js) ----------
+const tomato = () => (
+  <G>
+    <Circle cx={50} cy={57} r={34} fill="#e0432b" {...out} />
+    <Path d="M28 52 A24 24 0 0 1 40 34" stroke="#ff9b7d" strokeWidth={6} {...line} />
+    <Path d="M50 34 L36 30 L46 26 L42 16 L52 23 L62 16 L58 27 L68 31 L56 34 L50 42 Z" fill="#2f8f4e" {...out} strokeWidth={3} />
+    <Path d="M51 22 Q52 12 58 8" stroke={O} strokeWidth={3.5} {...line} />
+  </G>
+);
+const mozzarella = () => (
+  <G>
+    <Path d="M40 30 Q50 8 60 30 Z" fill="#fffdf7" {...out} />
+    <Ellipse cx={50} cy={58} rx={36} ry={31} fill="#fffdf7" {...out} />
+    <Path d="M18 64 Q50 96 82 64 Q70 82 50 83 Q30 82 18 64 Z" fill="#dde4ee" />
+    <Ellipse cx={38} cy={46} rx={9} ry={6} fill="#fff" />
+  </G>
+);
+const basil = () => (
+  <G>
+    <Path d="M52 88 C80 82 92 52 78 28 C58 38 48 64 52 88 Z" fill="#2a8048" {...out} />
+    <Path d="M53 84 C60 64 68 46 77 31" stroke="#1a5a30" strokeWidth={3} {...line} />
+    <Path d="M48 90 C18 82 10 48 32 18 C52 34 60 66 48 90 Z" fill="#3fae60" {...out} />
+    <Path d="M47 86 C42 64 38 42 32 22" stroke="#1f6c3a" strokeWidth={3} {...line} />
+    <Path d="M28 40 Q22 36 20 30" stroke="#8fd6a3" strokeWidth={3} {...line} />
+  </G>
+);
+const mushroom = () => (
+  <G>
+    <Path d="M38 52 L35 84 Q50 93 65 84 L62 52 Z" fill="#f6ead2" {...out} />
+    <Path d="M12 58 Q10 16 50 14 Q90 16 88 58 Q50 68 12 58 Z" fill="#b5651d" {...out} />
+    <Circle cx={34} cy={36} r={6} fill="#e9c79a" />
+    <Circle cx={58} cy={28} r={7} fill="#e9c79a" />
+    <Circle cx={70} cy={46} r={5} fill="#e9c79a" />
+    <Path d="M20 48 Q22 30 36 22" stroke="#d78b45" strokeWidth={4} {...line} />
+  </G>
+);
+const olives = () => (
+  <G>
+    <Ellipse cx={64} cy={50} rx={21} ry={28} transform="rotate(22 64 50)" fill="#2b2530" {...out} />
+    <Ellipse cx={58} cy={38} rx={4} ry={7} transform="rotate(22 58 38)" fill="#6d6478" />
+    <Ellipse cx={36} cy={58} rx={21} ry={28} transform="rotate(-18 36 58)" fill="#7f9c2e" {...out} />
+    <Ellipse cx={39} cy={45} rx={7} ry={8} fill="#d6402b" stroke={O} strokeWidth={2.5} />
+    <Ellipse cx={28} cy={66} rx={4} ry={8} transform="rotate(-18 28 66)" fill="#b4cf5e" />
+  </G>
+);
+const chili = () => (
+  <G>
+    <Path d="M30 34 C24 62 44 86 86 90 C64 76 56 58 54 34 Z" fill="#d6402b" {...out} />
+    <Path d="M38 44 C38 62 48 74 64 82" stroke="#ff8c6e" strokeWidth={4} {...line} />
+    <Path d="M24 36 Q40 24 58 32 L54 40 Q40 36 28 42 Z" fill="#2f8f4e" {...out} strokeWidth={3} />
+    <Stroke d="M42 28 Q40 16 50 8" color="#2f8f4e" w={5} />
+  </G>
+);
+const pineapple = () => (
+  <G>
+    <Path d="M50 38 L34 8 L45 20 L50 2 L55 20 L66 8 Z" fill="#2f8f4e" {...out} strokeWidth={3} />
+    <Ellipse cx={50} cy={64} rx={27} ry={31} fill="#f4b942" {...out} />
+    {[[42, 46], [58, 46], [34, 59], [50, 59], [66, 59], [42, 72], [58, 72], [50, 85]].map(([x, y]) => (
+      <Path key={x + '-' + y} d={`M${x - 6} ${y - 4} L${x} ${y + 3} L${x + 6} ${y - 4}`} stroke="#b9780f" strokeWidth={3} {...line} />
+    ))}
+  </G>
+);
+const garlic = () => (
+  <G>
+    <Path d="M44 92 L42 97 M50 92 L50 98 M56 92 L58 97" stroke={O} strokeWidth={2.5} {...line} />
+    <Path d="M50 18 C50 32 16 40 18 66 C20 86 38 92 50 92 C62 92 80 86 82 66 C84 40 50 32 50 18 Z" fill="#fbf6ee" {...out} />
+    <Path d="M50 32 C38 46 34 70 42 90 M50 32 C62 46 66 70 58 90" stroke="#cbb8dc" strokeWidth={3} {...line} />
+    <Path d="M25 72 Q32 86 42 89" stroke="#a983c4" strokeWidth={4} {...line} />
+    <Path d="M45 19 L50 6 L55 19 Z" fill="#fbf6ee" {...out} strokeWidth={3} />
+  </G>
+);
+const anchovy = () => (
+  <G transform="rotate(-18 50 50)">
+    <Path d="M72 50 L92 34 L88 50 L92 66 Z" fill="#6d8aa3" {...out} />
+    <Path d="M10 50 C28 28 62 30 76 50 C62 70 28 72 10 50 Z" fill="#9bb4c9" {...out} />
+    <Path d="M22 42 C38 34 56 36 70 46" stroke="#5a7489" strokeWidth={3.5} {...line} />
+    <Path d="M16 54 C34 64 56 64 70 55" stroke="#e6eef5" strokeWidth={4} {...line} />
+    <Circle cx={23} cy={47} r={4} fill={O} />
+  </G>
+);
+const eggplant = () => (
+  <G>
+    <Path d="M40 32 C18 42 12 72 30 86 C46 98 72 90 78 70 C84 52 68 44 62 34 Z" fill="#6b2d7a" {...out} />
+    <Path d="M28 60 Q30 76 44 84" stroke="#a86bb8" strokeWidth={5} {...line} />
+    <Path d="M34 36 Q44 20 66 30 Q68 42 58 43 Q50 35 42 44 Q32 44 34 36 Z" fill="#2f8f4e" {...out} strokeWidth={3} />
+    <Stroke d="M52 26 Q54 14 64 9" color="#2f8f4e" w={5} />
+  </G>
+);
+const onion = () => (
+  <G>
+    <Circle cx={50} cy={52} r={38} fill="#f6e6f2" {...out} />
+    <Circle cx={50} cy={52} r={29} fill="none" stroke="#a5559a" strokeWidth={4} />
+    <Circle cx={50} cy={52} r={20} fill="none" stroke="#a5559a" strokeWidth={4} />
+    <Circle cx={50} cy={52} r={11} fill="none" stroke="#a5559a" strokeWidth={4} />
+    <Circle cx={50} cy={52} r={3} fill="#a5559a" />
+  </G>
+);
+const bacon = () => (
+  <G>
+    <Path d="M8 52 C20 34 34 56 48 38 C60 22 74 40 90 18 L94 50 C78 72 64 54 52 70 C38 88 24 66 12 86 Z" fill="#d9675c" {...out} />
+    <Path d="M10 68 C22 52 36 72 50 54 C62 38 76 54 92 34" stroke="#fbe3d6" strokeWidth={8} {...line} />
+    <Path d="M14 79 C24 66 34 80 46 68" stroke="#b04a40" strokeWidth={3.5} {...line} />
+    <Path d="M56 48 C66 36 74 44 86 30" stroke="#b04a40" strokeWidth={3.5} {...line} />
+  </G>
+);
+const egg = () => (
+  <G>
+    <Path d="M18 50 C12 28 36 14 54 18 C78 16 92 36 86 56 C90 78 66 90 48 86 C26 90 12 72 18 50 Z" fill="#fffdf7" {...out} />
+    <Circle cx={52} cy={52} r={17} fill="#f4b942" stroke={O} strokeWidth={3} />
+    <Circle cx={46} cy={46} r={5} fill="#ffe7a3" />
+  </G>
+);
+const fries = () => (
+  <G>
+    {['M22 52 L15 22 L23 20 L30 52 Z', 'M30 50 L26 12 L35 11 L38 50 Z', 'M40 50 L40 6 L49 6 L49 50 Z',
+      'M52 50 L56 10 L65 11 L61 50 Z', 'M62 52 L72 18 L80 21 L70 52 Z'].map((d) => (
+      <Path key={d} d={d} fill="#f7d154" stroke={O} strokeWidth={3} strokeLinejoin="round" />
+    ))}
+    <Path d="M16 44 L84 44 L75 93 L25 93 Z" fill="#d6402b" {...out} />
+    <Path d="M22 56 L78 56" stroke={CREAM} strokeWidth={5} {...line} />
+  </G>
+);
+const wurstel = () => (
+  <G>
+    <Stroke d="M20 70 Q48 70 80 32" color="#c96a3c" w={22} />
+    <Path d="M28 62 Q48 62 70 38" stroke="#e8996c" strokeWidth={4} {...line} opacity={0.8} />
+    <Path d="M28 72 L33 64 L39 70 L44 61 L50 66 L55 56 L61 59 L64 50 L70 52 L72 43" stroke="#f4c430" strokeWidth={4} {...line} />
+  </G>
+);
+const friarielli = () => (
+  <G>
+    <Stroke d="M50 94 L50 46 M50 72 L30 44 M50 64 L72 40" color="#4f8a3a" w={6} />
+    <Path d="M50 84 C28 86 14 72 16 60 C32 60 46 70 50 84 Z" fill="#1f6436" {...out} strokeWidth={3} />
+    <Path d="M50 80 C72 82 86 68 84 56 C68 56 54 66 50 80 Z" fill="#256f3e" {...out} strokeWidth={3} />
+    {[[30, 38, 11], [50, 30, 13], [71, 35, 11]].map(([x, y, r]) => (
+      <G key={x}>
+        <Circle cx={x} cy={y} r={r} fill="#3c7a2e" stroke={O} strokeWidth={3} />
+        <Circle cx={x - r * 0.35} cy={y - r * 0.3} r={r * 0.28} fill="#8cbf5a" />
+        <Circle cx={x + r * 0.35} cy={y + r * 0.1} r={r * 0.24} fill="#8cbf5a" />
+      </G>
+    ))}
+  </G>
+);
+const shrimp = () => (
+  <G>
+    <Path d="M70 30 C82 22 88 26 94 16" stroke={O} strokeWidth={2.5} {...line} />
+    <Stroke d="M70 30 C40 16 16 44 28 66 C36 80 54 80 60 72" color="#f28a5b" w={20} />
+    <Path d="M46 25 L44 37 M30 36 L38 44 M22 55 L34 56 M28 71 L38 65" stroke="#cf5a32" strokeWidth={3} {...line} />
+    <Path d="M58 70 L78 60 L74 84 Z" fill="#e0663a" {...out} strokeWidth={3} />
+    <Circle cx={66} cy={28} r={3.5} fill={O} />
+  </G>
+);
+
+export const INGREDIENTS = [tomato, mozzarella, basil, mushroom, olives, chili, pineapple, garlic, anchovy, eggplant, onion, bacon, egg, fries, wurstel, friarielli, shrimp];
+
+// ---------- speciali, ostacoli e attrezzi ----------
+const pizzaTop = (cx, cy, r) => (
+  <G>
+    <Circle cx={cx} cy={cy} r={r} fill="#e9b56e" stroke={O} strokeWidth={3} />
+    <Circle cx={cx} cy={cy} r={r * 0.78} fill="#d6402b" />
+    <Circle cx={cx - r * 0.3} cy={cy - r * 0.25} r={r * 0.2} fill={CREAM} />
+    <Circle cx={cx + r * 0.32} cy={cy + r * 0.1} r={r * 0.2} fill={CREAM} />
+    <Circle cx={cx - r * 0.15} cy={cy + r * 0.4} r={r * 0.17} fill={CREAM} />
+    <Ellipse cx={cx + r * 0.2} cy={cy - r * 0.42} rx={r * 0.18} ry={r * 0.1} fill="#2f8f4e" />
+  </G>
+);
+const pizza = () => pizzaTop(50, 50, 42);
+const pala = () => (
+  <G>
+    <Stroke d="M64 64 L90 90" color="#c48a52" w={9} />
+    <Circle cx={42} cy={42} r={36} fill="#d9a066" {...out} />
+    {pizzaTop(42, 42, 27)}
+  </G>
+);
+const dough = () => (
+  <G>
+    <Path d="M12 66 C10 44 30 30 50 30 C70 30 90 44 88 66 C86 80 70 84 50 84 C30 84 14 80 12 66 Z" fill="#f3dfb5" {...out} />
+    <Ellipse cx={38} cy={46} rx={13} ry={6} fill="#fff8e8" />
+    <Path d="M24 70 Q50 80 76 70" stroke="#d9be8a" strokeWidth={4} {...line} />
+    <Circle cx={62} cy={44} r={2.5} fill="#fff" />
+    <Circle cx={70} cy={54} r={2} fill="#fff" />
+  </G>
+);
+const knife = () => (
+  <G>
+    <Path d="M30 70 L76 22 Q88 12 90 24 Q84 46 44 82 Z" fill="#dfe4ea" {...out} />
+    <Path d="M38 72 L82 26" stroke="#fff" strokeWidth={3} {...line} />
+    <Stroke d="M14 88 L32 70" color="#7a4a22" w={11} />
+    <Circle cx={20} cy={82} r={2} fill="#e8c497" />
+    <Circle cx={26} cy={76} r={2} fill="#e8c497" />
+  </G>
+);
+const fork = () => (
+  <G transform="rotate(25 50 50)">
+    <Path d="M36 34 L36 8 M46 34 L46 8 M56 34 L56 8 M66 34 L66 8" stroke={O} strokeWidth={10} {...line} />
+    <Path d="M51 54 L51 94" stroke={O} strokeWidth={15} {...line} />
+    <Path d="M32 28 Q32 58 51 58 Q70 58 70 28 Z" fill="#dfe4ea" {...out} />
+    <Path d="M36 34 L36 8 M46 34 L46 8 M56 34 L56 8 M66 34 L66 8" stroke="#dfe4ea" strokeWidth={4} {...line} />
+    <Path d="M51 56 L51 94" stroke="#dfe4ea" strokeWidth={8} {...line} />
+  </G>
+);
+const log = (x, y) => (
+  <G>
+    <Rect x={x} y={y} width={62} height={24} rx={12} fill="#8a5a35" {...out} />
+    <Path d={`M${x + 12} ${y + 9} L${x + 36} ${y + 9} M${x + 20} ${y + 16} L${x + 44} ${y + 16}`} stroke="#5e3a1f" strokeWidth={3} {...line} />
+    <Ellipse cx={x + 56} cy={y + 12} rx={10} ry={12} fill="#e8c497" {...out} strokeWidth={3} />
+    <Ellipse cx={x + 56} cy={y + 12} rx={4.5} ry={5.5} fill="none" stroke="#b07a45" strokeWidth={2.5} />
+  </G>
+);
+const logs = () => <G>{log(26, 24)}{log(8, 52)}{log(32, 64)}</G>;
+const coin = () => (
+  <G>
+    <Circle cx={50} cy={50} r={40} fill="#f4b942" {...out} />
+    <Circle cx={50} cy={50} r={29} fill="none" stroke="#c98a17" strokeWidth={4} />
+    <Path d="M50 30 L66 64 Q50 72 34 64 Z" fill="#c98a17" />
+    <Circle cx={47} cy={52} r={3.5} fill="#f4b942" />
+    <Circle cx={55} cy={60} r={3} fill="#f4b942" />
+    <Path d="M24 40 A28 28 0 0 1 40 22" stroke="#ffe39a" strokeWidth={5} {...line} />
+  </G>
+);
+const star = () => (
+  <G>
+    <Path d={STAR} fill="#f4b942" {...out} />
+    <Path d="M36 46 L46 44 L50 32" stroke="#ffe39a" strokeWidth={4} {...line} />
+  </G>
+);
+const starEmpty = () => <Path d={STAR} fill="rgba(59,36,23,.12)" stroke="#b89f7e" strokeWidth={SW} strokeLinejoin="round" />;
+const check = () => <Path d="M20 54 L40 74 L82 28" stroke={CREAM} strokeWidth={13} {...line} />;
+const lock = () => (
+  <G>
+    <Stroke d="M34 48 L34 32 Q34 14 50 14 Q66 14 66 32 L66 48" color="#b8a48a" w={6} />
+    <Rect x={20} y={44} width={60} height={46} rx={9} fill="#c98a17" {...out} />
+    <Circle cx={50} cy={62} r={6} fill={O} />
+    <Path d="M50 64 L50 76" stroke={O} strokeWidth={6} {...line} />
+  </G>
+);
+const fire = () => (
+  <G>
+    <Path d="M50 94 C24 92 16 70 26 50 C30 62 36 64 39 60 C34 42 42 24 58 10 C58 30 72 36 78 52 C86 74 72 94 50 94 Z" fill="#ff7a2e" {...out} />
+    <Path d="M50 88 C38 86 35 74 42 63 C46 70 50 70 52 64 C54 56 56 50 61 45 C65 58 69 66 65 77 C62 85 56 88 50 88 Z" fill="#f4c430" />
+  </G>
+);
+const flour = () => (
+  <G>
+    <Path d="M30 28 Q50 22 70 28 L80 86 Q50 96 20 86 Z" fill="#fbf6ee" {...out} />
+    <Path d="M30 28 Q38 12 50 22 Q62 12 70 28" fill="#fbf6ee" {...out} strokeWidth={3} />
+    <Path d="M50 46 L50 80 M50 54 L42 48 M50 54 L58 48 M50 64 L42 58 M50 64 L58 58 M50 74 L42 68 M50 74 L58 68" stroke="#c98a17" strokeWidth={3.5} {...line} />
+    <Circle cx={86} cy={30} r={6} fill="#fff" stroke="#d8cdbb" strokeWidth={2} />
+    <Circle cx={14} cy={40} r={4} fill="#fff" stroke="#d8cdbb" strokeWidth={2} />
+  </G>
+);
+const burst = () => (
+  <G>
+    <Path d={starPath(50, 50, 46, 24)} fill="#f4b942" {...out} />
+    <Path d={starPath(50, 50, 26, 13)} fill="#d6402b" />
+  </G>
+);
+const hand = () => (
+  <Path
+    d="M42 92 C30 88 22 76 22 64 L22 52 C22 46 30 45 32 50 L33 54 L33 16 C33 9 44 9 44 16 L44 44 L44 41 C44 35 54 35 54 41 L54 46 C54 40 64 40 64 46 L64 50 C64 45 74 45 74 51 L74 72 C74 84 66 92 54 92 Z"
+    fill={CREAM} {...out}
+  />
+);
+const calendar = () => (
+  <G>
+    <Rect x={14} y={20} width={72} height={68} rx={10} fill={CREAM} {...out} />
+    <Path d={`M14 30 Q14 20 24 20 L76 20 Q86 20 86 30 L86 40 L14 40 Z`} fill="#d6402b" stroke={O} strokeWidth={SW} strokeLinejoin="round" />
+    <Path d="M32 12 L32 26 M68 12 L68 26" stroke={O} strokeWidth={7} {...line} />
+    {[[30, 54], [50, 54], [70, 54], [30, 72], [50, 72]].map(([x, y]) => <Rect key={x + '-' + y} x={x - 6} y={y - 5} width={12} height={10} rx={2} fill="#d9c29b" />)}
+    <Circle cx={70} cy={72} r={8} fill="#f4b942" stroke={O} strokeWidth={2.5} />
+  </G>
+);
+const timer = () => (
+  <G>
+    <Rect x={42} y={8} width={16} height={12} rx={3} fill="#d6402b" {...out} strokeWidth={3} />
+    <Path d="M74 26 L82 18" stroke={O} strokeWidth={7} {...line} />
+    <Circle cx={50} cy={56} r={36} fill={CREAM} {...out} />
+    <Path d="M50 56 L50 32 M50 56 L66 64" stroke="#d6402b" strokeWidth={6} {...line} />
+    <Circle cx={50} cy={56} r={5} fill={O} />
+  </G>
+);
+
+// Pulsanti su fondo scuro: sagome color farina, senza contorno.
+const pause = () => <G><Rect x={26} y={20} width={17} height={60} rx={5} fill={CREAM} /><Rect x={57} y={20} width={17} height={60} rx={5} fill={CREAM} /></G>;
+const map = () => (
+  <G>
+    <Path d="M12 26 L36 16 L64 26 L88 16 L88 74 L64 84 L36 74 L12 84 Z" fill={CREAM} />
+    <Path d="M36 16 L36 74 M64 26 L64 84" stroke="#c9b392" strokeWidth={3} />
+    <Path d="M22 66 Q34 44 50 56 Q62 64 70 40" stroke="#d6402b" strokeWidth={4} strokeDasharray="6 6" {...line} />
+    <Path d="M70 34 L78 42 M78 34 L70 42" stroke="#d6402b" strokeWidth={4.5} {...line} />
+  </G>
+);
+const speaker = <Path d="M14 38 L30 38 L50 20 L50 80 L30 62 L14 62 Z" fill={CREAM} strokeLinejoin="round" />;
+const soundOn = () => (
+  <G>{speaker}<Path d="M62 36 Q70 50 62 64 M72 26 Q86 50 72 74" stroke={CREAM} strokeWidth={7} {...line} /></G>
+);
+const soundOff = () => (
+  <G>{speaker}<Path d="M62 38 L84 62 M84 38 L62 62" stroke="#ff7a5e" strokeWidth={8} {...line} /></G>
+);
+const music = () => (
+  <G>
+    <Path d="M38 76 L38 26 L82 16 L82 66" stroke={CREAM} strokeWidth={7} {...line} />
+    <Path d="M38 26 L82 16 L82 30 L38 40 Z" fill={CREAM} />
+    <Ellipse cx={28} cy={76} rx={13} ry={10} fill={CREAM} />
+    <Ellipse cx={72} cy={66} rx={13} ry={10} fill={CREAM} />
+  </G>
+);
+const vibrate = () => (
+  <G>
+    <Rect x={33} y={14} width={34} height={72} rx={8} fill={CREAM} />
+    <Rect x={39} y={24} width={22} height={46} rx={2} fill="#5a3217" />
+    <Path d="M22 34 L14 42 L22 50 L14 58 L22 66 M78 34 L86 42 L78 50 L86 58 L78 66" stroke={CREAM} strokeWidth={5} {...line} />
+  </G>
+);
+
+export const ICON = {
+  pizza, pala, dough, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
+  pause, map, soundOn, soundOff, music, vibrate,
+};
+INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });
+
+// Icona da sola. `name` è una chiave di ICON oppure il numero di un ingrediente.
+export function Icon({ name, size = 24, style }) {
+  const draw = typeof name === 'number' ? INGREDIENTS[name] : ICON[name];
+  if (!draw) return null;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} pointerEvents="none">
+      {draw()}
+    </Svg>
+  );
+}

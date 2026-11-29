@@ -1,6 +1,6 @@
-import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
-import { T } from './data';
+import { View } from 'react-native';
+import Svg, { Circle, Path, G } from 'react-native-svg';
+import { INGREDIENTS } from './icons';
 
 // Macchia di mozzarella irregolare: una curva chiusa che passa vicino a un cerchio
 // con raggio che varia un po'. "shape" la rende diversa per ogni pezzo, ma sempre uguale tra un render e l'altro.
@@ -48,7 +48,13 @@ export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }
         cheese.push(<Path key={'ms' + i} d={blobPath(px + size * 0.006, py + size * 0.01, cheeseR, rot, shape)} fill="#7a1d0e" opacity={0.25} />);
         cheese.push(<Path key={'m' + i} d={blobPath(px, py, cheeseR, rot, shape)} fill="#fff3d6" />);
         cheese.push(<Circle key={'mh' + i} cx={px - cheeseR * 0.25} cy={py - cheeseR * 0.25} r={cheeseR * 0.35} fill="#fffdf6" opacity={0.8} />);
-      } else toppings.push({ key: k + '-' + i, e: T[k].e, px, py, rot });
+      } else {
+        toppings.push(
+          <G key={k + '-' + i} transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot}) scale(${(fs * 1.1 / 100).toFixed(3)}) translate(-50 -50)`}>
+            {INGREDIENTS[k]()}
+          </G>,
+        );
+      }
     }
   }
 
@@ -70,20 +76,9 @@ export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }
         <Circle cx={cx} cy={cx} r={R * 0.84} fill="#f3d6a0" />
         {sauce > 0 && <Circle cx={cx} cy={cx} r={R * 0.82 * (0.55 + 0.45 * sauce)} fill="#c7351f" opacity={0.35 + 0.65 * sauce} />}
         {cheese}
+        {toppings}
         {burns}
       </Svg>
-      {toppings.map((t) => (
-        <Text
-          key={t.key}
-          style={[styles.top, { fontSize: fs, lineHeight: fs * 1.25, width: fs * 1.6, left: t.px - fs * 0.8, top: t.py - fs * 0.62, transform: [{ rotate: `${t.rot}deg` }] }]}
-        >
-          {t.e}
-        </Text>
-      ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  top: { position: 'absolute', textAlign: 'center', includeFontPadding: false },
-});

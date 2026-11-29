@@ -39,9 +39,16 @@ Poi apri **Expo Go** con lo stesso account: il progetto compare nell'elenco, con
 
 Sulla schermata iniziale e sulla mappa suona la musica del menu; in partita parte quella della pizza
 quando inforni e si ferma a pizza finita. È accesa di
-serie e si spegne con 🎵. Ogni pizza ha un "umore" (`mood` in `src/data.js`): napoletana, piccante,
-hawaiana, americana, lenta, mare. In `src/music.js` si collega un brano a ogni umore; quelli senza brano
-usano `napoletana`.
+serie e si spegne dall'interruttore con la nota. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
+
+- **napoletana**: Margherita, Marinara, Napoli, Friarielli e provola, Pizza del Nonno
+- **piccante**: Diavola, Ora di punta
+- **lenta**: Funghi e olive, Capricciosa, Parmigiana, Boscaiola, Quattro stagioni
+- **americana** (tarantella): Würstel e patatine, Carbonara
+- **mare**: Frutti di mare
+- **hawaiana**: Hawaiana
+
+In `src/music.js` si collega un brano a ogni umore; quelli senza brano usano `napoletana`.
 
 Due brani sono di **Sascha Ende** ([ende.app](https://ende.app)), licenza
 [CC BY 4.0](https://ende.app/standard-license): uso gratuito anche commerciale, con obbligo di citare
@@ -78,6 +85,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
 | `src/Board.js` | Griglia animata (`Animated` + `PanResponder`), effetti forno e punteggi |
 | `src/Pizza.js` | Pizza disegnata con `react-native-svg` che si compone durante la partita |
+| `src/icons.js` | Icone disegnate in SVG (ingredienti, ostacoli, attrezzi, pulsanti): niente emoji |
+| `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) |
 | `src/data.js` | Ingredienti, livelli e frasi dei clienti: **qui si aggiungono nuovi ordini** |
 | `test/` | Test di regole e progressi |
 | `scripts/sim.mjs` | Simulatore: gioca ogni ordine centinaia di volte per tarare la difficoltà |
@@ -93,8 +102,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - **Ingredienti infarinati** (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
 - **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno) per cuocerlo.
 - **Due speciali insieme**: Forno + Forno fa una croce, Pala + Forno trasforma in Forni tutti gli ingredienti di quel tipo.
-- **Gettoni 🪙**: uno per ogni stella nuova, due per la pizza del giorno. Si spendono in attrezzi che non consumano mosse:
-  🔪 Coltello (1) toglie un ingrediente, 🍴 Forchetta (2) una riga, 🪵 Legna (3) dà 5 mosse quando il cliente sta per andarsene.
+- **Gettoni**: uno per ogni stella nuova, due per la pizza del giorno. Si spendono in attrezzi che non consumano mosse:
+  Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
 - **Pizza del giorno**: stesso ordine e stessa scacchiera di partenza per tutti; servirla ogni giorno allunga la serie.
 - **Ora di punta** (dopo 3 ordini): 60 secondi, niente ordine, solo punti.
 - Dalla mappa puoi rifare un ordine già servito per migliorare stelle e record.

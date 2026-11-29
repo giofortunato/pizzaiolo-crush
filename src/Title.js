@@ -6,12 +6,13 @@ import Pizza from './Pizza';
 import { C, F } from './theme';
 import { motion } from './motion';
 import { CREDITS } from './music';
+import { Icon } from './icons';
 
 // Mentre si caricano salvataggio e caratteri: niente font personalizzati, solo il forno che si accende.
 export function Loading() {
   return (
     <View style={styles.loading} accessibilityLabel="Caricamento">
-      <Text style={styles.loadingE}>🍕</Text>
+      <Icon name="pizza" size={72} />
       <ActivityIndicator color={C.saffron} />
       <Text style={styles.loadingT}>Accendo il forno…</Text>
     </View>
@@ -81,7 +82,6 @@ export default function Title({ layout, game, onPlay, onMap }) {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  loadingE: { fontSize: 64 },
   loadingT: { color: C.cream, fontSize: 16, opacity: 0.8 },
 
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingHorizontal: 16, paddingVertical: 12 },

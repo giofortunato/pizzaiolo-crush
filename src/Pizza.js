@@ -24,6 +24,7 @@ function blobPath(cx, cy, r, rotDeg, shape) {
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SHOW = 7; // pezzi disegnati al massimo per ogni ingrediente (la mozzarella esclusa)
 
 // La pizza si compone con gli ingredienti raccolti. "final" aggiunge le bruciature del forno.
 export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }) {
@@ -31,16 +32,20 @@ export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }
   const tn = lvl.need[0];
   const sauce = tn ? Math.min(1, (got[0] || 0) / tn) : 1;
 
-  // Più pezzi ci sono, più sono piccoli, così non si sovrappongono.
+  // Sulla pizza non si disegnano tutti i pezzi raccolti (anche 18 per tipo): al massimo SHOW per ingrediente,
+  // in proporzione a quanti ne hai presi. Così sono pochi ma grandi e si riconoscono.
+  // I primi punti di `spots` sono già ben distribuiti (vedi genSpots), quindi basta prenderne i primi.
+  const shown = (k) => Math.min(lvl.need[k], SHOW);
   let nTop = 0;
-  for (const k in spots) if (+k !== 1) nTop += spots[k].length;
-  const fs = size * clamp(0.36 / Math.sqrt(Math.max(1, nTop)), 0.07, 0.12);
+  for (const k in spots) if (+k !== 1) nTop += shown(k);
+  const fs = size * clamp(0.62 / Math.sqrt(Math.max(1, nTop)), 0.13, 0.22);
   const nCheese = (spots[1] || []).length;
   const cheeseR = size * clamp(0.25 / Math.sqrt(Math.max(1, nCheese)), 0.04, 0.065);
 
   const cheese = [], toppings = [];
   for (const k in spots) {
-    const n = Math.min(got[k] || 0, lvl.need[k]);
+    const have = Math.min(got[k] || 0, lvl.need[k]);
+    const n = +k === 1 ? have : Math.ceil((have / lvl.need[k]) * shown(k));
     for (let i = 0; i < n; i++) {
       const [x, y, rot, shape] = spots[k][i];
       const px = cx + x * R, py = cx + y * R;
@@ -50,7 +55,7 @@ export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }
         cheese.push(<Circle key={'mh' + i} cx={px - cheeseR * 0.25} cy={py - cheeseR * 0.25} r={cheeseR * 0.35} fill="#fffdf6" opacity={0.8} />);
       } else {
         toppings.push(
-          <G key={k + '-' + i} transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot}) scale(${(fs * 1.1 / 100).toFixed(3)}) translate(-50 -50)`}>
+          <G key={k + '-' + i} transform={`translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot}) scale(${(fs / 100).toFixed(3)}) translate(-50 -50)`}>
             {INGREDIENTS[k]()}
           </G>,
         );

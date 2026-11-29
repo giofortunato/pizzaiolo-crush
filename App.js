@@ -19,6 +19,8 @@ import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
 import { dailyStreak } from './src/progress';
+import { Icon } from './src/icons';
+import { Avatar } from './src/avatars';
 
 export default function App() {
   return (
@@ -68,7 +70,7 @@ function Fly({ e, from, to, onLand }) {
   const translateY = v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: arc.map((a, i) => from.y + (to.y - from.y) * (i / 4) - lift * a) });
   const scale = v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.35, 0.45] });
   return (
-    <Animated.Text style={[styles.fly, { transform: [{ translateX }, { translateY }, { scale }] }]}>{T[e.t].e}</Animated.Text>
+    <Animated.View style={[styles.fly, { transform: [{ translateX }, { translateY }, { scale }] }]}><Icon name={e.t} size={30} /></Animated.View>
   );
 }
 
@@ -127,15 +129,15 @@ function Moves({ moves, low, label = 'mosse' }) {
   );
 }
 
-function Goal({ emoji, name, left }) {
+function Goal({ t, name, left }) {
   const sc = useBump(left, left === 0);
   return (
     <Animated.View
       accessible accessibilityLabel={left ? `${name}: ne mancano ${left}` : `${name}: fatto`}
       style={[styles.goal, !left && styles.goalDone, { transform: [{ scale: sc }] }]}
     >
-      <Text style={styles.goalE}>{emoji}</Text>
-      <Text style={styles.goalN}>{left || '✓'}</Text>
+      <Icon name={t} size={22} />
+      {left ? <Text style={styles.goalN}>{left}</Text> : <Icon name="check" size={14} />}
     </Animated.View>
   );
 }
@@ -145,7 +147,7 @@ function Face({ face, talking }) {
   const sc = useBump(talking, true, !!talking);
   return (
     <Animated.View style={[styles.faceWrap, { transform: [{ scale: sc }] }]}>
-      <Text style={styles.face}>{face}</Text>
+      <Avatar id={face} size={48} />
     </Animated.View>
   );
 }
@@ -269,10 +271,10 @@ function GameScreen({ game, onMap, muted, onMute }) {
               accessibilityRole="button" accessibilityLabel="Pausa"
               style={[styles.iconBtn, !game.canPause() && { opacity: 0.4 }]}
             >
-              <Text style={styles.iconBtnT}>⏸️</Text>
+              <Icon name="pause" size={16} />
             </Pressable>
             <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" accessibilityLabel="Mappa degli ordini" style={styles.iconBtn}>
-              <Text style={styles.iconBtnT}>🗺️</Text>
+              <Icon name="map" size={20} />
             </Pressable>
             <Pressable
               onPress={onMute}
@@ -281,7 +283,7 @@ function GameScreen({ game, onMap, muted, onMute }) {
               accessibilityLabel={muted ? 'Attiva i suoni' : 'Disattiva i suoni'}
               style={styles.iconBtn}
             >
-              <Text style={styles.iconBtnT}>{muted ? '🔇' : '🔊'}</Text>
+              <Icon name={muted ? 'soundOff' : 'soundOn'} size={20} />
             </Pressable>
             <View style={styles.score}>
               <Text style={styles.scoreN}>{game.score}</Text>
@@ -317,15 +319,20 @@ function GameScreen({ game, onMap, muted, onMute }) {
               <Pizza size={layout.pizza} lvl={lvl} got={game.got} spots={game.spots} />
             </Animated.View>
             <View style={{ flex: 1, gap: 8 }}>
-              <View style={styles.goals}>
-                {Object.keys(lvl.need).map((k) => (
-                  <Goal key={k} emoji={T[k].e} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />
-                ))}
+              {/* La comanda: cosa manca sulla pizza. Foglietto di carta, come quello in cima. */}
+              <View style={styles.goalsBox}>
+                <Text style={styles.boxL}>Sulla pizza</Text>
+                <View style={styles.goals}>
+                  {Object.keys(lvl.need).map((k) => (
+                    <Goal key={k} t={+k} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />
+                  ))}
+                </View>
               </View>
-              {/* Attrezzi: si pagano in gettoni e non consumano mosse. */}
+              {/* Attrezzi: pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
               <View style={styles.tools}>
-                <View style={styles.coins} accessible accessibilityLabel={`${coins} gettoni`}>
-                  <Text style={styles.coinsT}>🪙 {coins}</Text>
+                <View style={styles.wallet} accessible accessibilityLabel={`${coins} gettoni`}>
+                  <Text style={styles.walletL}>Attrezzi</Text>
+                  <View style={styles.walletRow}><Icon name="coin" size={16} /><Text style={styles.coinsT}>{coins}</Text></View>
                 </View>
                 {Object.keys(TOOLS).map((k) => {
                   const tool = TOOLS[k], on = game.tool === k, poor = coins < tool.cost;
@@ -334,10 +341,13 @@ function GameScreen({ game, onMap, muted, onMute }) {
                       key={k} onPress={() => game.selectTool(k)} hitSlop={4}
                       accessibilityRole="button" accessibilityState={{ selected: on, disabled: poor }}
                       accessibilityLabel={`${tool.n}, costa ${tool.cost} gettoni. ${tool.tip}`}
-                      style={[styles.tool, on && styles.toolOn, poor && styles.toolPoor]}
+                      style={({ pressed }) => [styles.tool, on && styles.toolOn, poor && styles.toolPoor, pressed && styles.toolPressed]}
                     >
-                      <Text style={styles.toolE}>{tool.e}</Text>
-                      <Text style={[styles.toolN, on && { color: C.wood }]}>{tool.cost}</Text>
+                      <Icon name={tool.icon} size={28} />
+                      <View style={[styles.price, on && styles.priceOn]}>
+                        <Icon name="coin" size={11} />
+                        <Text style={styles.priceT}>{tool.cost}</Text>
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -376,7 +386,7 @@ function GameModal({ game, onMap }) {
   if (modal.type === 'start' && game.mode === 'rush') {
     body = (
       <>
-        <Text style={styles.big}>{lvl.face}</Text>
+        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
         <Text style={styles.h2}>Ora di punta</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{RUSH_SECONDS} secondi</Text>. Record: <Text style={styles.strong}>{game.progress.rush}</Text> punti.</Text>
@@ -387,11 +397,11 @@ function GameModal({ game, onMap }) {
   } else if (modal.type === 'rush') {
     body = (
       <>
-        <Text style={styles.big}>⏱️</Text>
+        <Icon name="timer" size={70} style={styles.bigIcon} />
         <Text style={styles.h2}>Tempo scaduto!</Text>
         <Text style={styles.p}><Text style={styles.strong}>{game.score} punti</Text>{modal.record ? '. Nuovo record!' : `. Record: ${game.progress.rush}.`}</Text>
         <View style={styles.btns}>
-          <Btn alt label={shared ? 'Condiviso ✓' : 'Condividi'} onPress={async () => {
+          <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
           }} />
           <Btn label="Ancora!" onPress={() => game.retry()} />
@@ -402,33 +412,35 @@ function GameModal({ game, onMap }) {
   } else if (modal.type === 'start') {
     body = (
       <>
-        <Text style={styles.big}>{lvl.face}</Text>
+        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
         <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina una ${lvl.pizza}`}</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <View style={styles.list}>
           {Object.keys(lvl.need).map((k) => (
-            <View key={k} style={styles.chip}><Text style={styles.chipE}>{T[k].e}</Text><Text style={styles.chipN}>{lvl.need[k]}</Text></View>
+            <View key={k} style={styles.chip}><Icon name={+k} size={22} /><Text style={styles.chipN}>{lvl.need[k]}</Text></View>
           ))}
         </View>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{lvl.moves} mosse</Text>.</Text>
         {daily && <Text style={styles.small}>Oggi è uguale per tutti. Servila per tenere viva la serie: {dailyStreak(game.progress, game.day)} giorni.</Text>}
         {game.mode === 'level' && game.lvlIdx === 0 && (
           <View style={styles.help}>
-            <Text style={styles.helpT}>👉 Allinea 3 ingredienti uguali per metterli sulla pizza.</Text>
-            <Text style={styles.helpT}>🔥 <Text style={styles.strong}>4 in fila</Text> accende il Forno: brucia una riga o colonna.</Text>
-            <Text style={styles.helpT}>🍕 <Text style={styles.strong}>5 in fila o a L/T</Text> crea la Pala: scambiala con un ingrediente per prenderli tutti.</Text>
+            <Help icon="hand">Allinea 3 ingredienti uguali per metterli sulla pizza.</Help>
+            <Help icon="fire"><Text style={styles.strong}>4 in fila</Text> accende il Forno: brucia una riga o colonna.</Help>
+            <Help icon="pala"><Text style={styles.strong}>5 in fila o a L/T</Text> crea la Pala: scambiala con un ingrediente per prenderli tutti.</Help>
           </View>
         )}
         {game.mode === 'level' && game.lvlIdx === 1 && (
           <View style={styles.help}>
-            <Text style={styles.helpT}>🪙 Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>. Sotto la scacchiera li spendi in attrezzi: 🔪 toglie un ingrediente, 🍴 una riga intera.</Text>
-            <Text style={styles.helpT}>💥 Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Text>
+            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>. Sotto la scacchiera li spendi in attrezzi.</Help>
+            <Help icon="knife"><Text style={styles.strong}>Coltello</Text> (1 gettone): toglie un ingrediente.</Help>
+            <Help icon="fork"><Text style={styles.strong}>Forchetta</Text> (2 gettoni): infilza una riga intera.</Help>
+            <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>
           </View>
         )}
         {(lvl.flour || lvl.dough) ? (
           <View style={styles.help}>
-            {lvl.flour ? <Text style={styles.helpT}>🌫️ <Text style={styles.strong}>Infarinati</Text> ({lvl.flour}): non si spostano. Mettili in fila con gli altri per liberarli.</Text> : null}
-            {lvl.dough ? <Text style={styles.helpT}>🫓 <Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.</Text> : null}
+            {lvl.flour ? <Help icon="flour"><Text style={styles.strong}>Infarinati</Text> ({lvl.flour}): non si spostano. Mettili in fila con gli altri per liberarli.</Help> : null}
+            {lvl.dough ? <Help icon="dough"><Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.</Help> : null}
           </View>
         ) : null}
         <View style={styles.btns}><Btn label="Inforna!" onPress={() => game.begin()} /></View>
@@ -438,7 +450,7 @@ function GameModal({ game, onMap }) {
   } else if (modal.type === 'pause') {
     body = (
       <>
-        <Text style={styles.big}>⏸️</Text>
+        <View style={styles.pauseIcon}><Icon name="pause" size={40} /></View>
         <Text style={styles.h2}>Pausa</Text>
         <Text style={styles.p}>
           {game.mode === 'rush'
@@ -458,13 +470,13 @@ function GameModal({ game, onMap }) {
   } else if (modal.type === 'resume') {
     body = (
       <>
-        <Text style={styles.big}>{lvl.face}</Text>
+        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
         <Text style={styles.h2}>Bentornato!</Text>
         <Text style={styles.p}>{lvl.who} aspetta ancora la sua {lvl.pizza}.</Text>
         <View style={styles.list}>
           {Object.keys(lvl.need).map((k) => {
             const left = Math.max(0, lvl.need[k] - (game.got[k] || 0));
-            return <View key={k} style={styles.chip}><Text style={styles.chipE}>{T[k].e}</Text><Text style={styles.chipN}>{left || '✓'}</Text></View>;
+            return <View key={k} style={[styles.chip, !left && styles.chipDone]}><Icon name={+k} size={22} />{left ? <Text style={styles.chipN}>{left}</Text> : <Icon name="check" size={14} />}</View>;
           })}
         </View>
         <Text style={styles.p}>Ti restano <Text style={styles.strong}>{game.moves} mosse</Text>.</Text>
@@ -475,24 +487,25 @@ function GameModal({ game, onMap }) {
   } else if (modal.type === 'win') {
     body = (
       <>
-        <Text style={styles.h2}>{lvl.pizza} servita! {lvl.face}</Text>
+        <Text style={styles.h2}>{lvl.pizza} servita!</Text>
         <Pop delay={150} style={{ alignSelf: 'center', marginVertical: 6 }}>
           <Pizza size={layout.pizzaFinal} lvl={lvl} got={game.got} spots={game.spots} seed={game.lvlIdx} final />
         </Pop>
         <View style={styles.starsRow}>
           {[0, 1, 2].map((i) => (
-            <Pop key={i} delay={500 + i * 220}><Text style={styles.stars}>{i < modal.stars ? '⭐' : '☆'}</Text></Pop>
+            <Pop key={i} delay={500 + i * 220}><Icon name={i < modal.stars ? 'star' : 'starEmpty'} size={38} /></Pop>
           ))}
         </View>
         <Text style={styles.quote}>“{lvl.win}”</Text>
         <Text style={styles.small}>Mosse avanzate: {game.moves} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
-          <Text style={styles.reward}>
-            {modal.gained > 0 ? `+${modal.gained} 🪙` : ''}{modal.gained > 0 && modal.streak > 0 ? '   ' : ''}{modal.streak > 0 ? `📅 Serie: ${modal.streak} ${modal.streak === 1 ? 'giorno' : 'giorni'}` : ''}
-          </Text>
+          <View style={styles.rewardRow}>
+            {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>}
+            {modal.streak > 0 && <View style={styles.rewardItem}><Icon name="calendar" size={20} /><Text style={styles.reward}>Serie: {modal.streak} {modal.streak === 1 ? 'giorno' : 'giorni'}</Text></View>}
+          </View>
         )}
         <View style={styles.btns}>
-          <Btn alt label={shared ? 'Condiviso ✓' : 'Condividi'} onPress={async () => {
+          <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
           }} />
           {daily ? <Btn label="Alla mappa" onPress={onMap} /> : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
@@ -503,19 +516,19 @@ function GameModal({ game, onMap }) {
   } else {
     body = (
       <>
-        <Text style={styles.big}>😤</Text>
+        <Avatar id={lvl.face} mood="angry" size={84} style={styles.bigIcon} />
         <Text style={styles.h2}>{lvl.who} se n’è andato</Text>
         <Text style={styles.quote}>“{lvl.lose}”</Text>
         <View style={styles.list}>
           {Object.keys(lvl.need).filter((k) => (game.got[k] || 0) < lvl.need[k]).map((k) => (
-            <View key={k} style={styles.chip}><Text style={styles.chipE}>{T[k].e}</Text><Text style={styles.chipN}>mancano {lvl.need[k] - (game.got[k] || 0)}</Text></View>
+            <View key={k} style={styles.chip}><Icon name={+k} size={22} /><Text style={styles.chipN}>mancano {lvl.need[k] - (game.got[k] || 0)}</Text></View>
           ))}
         </View>
         <View style={styles.btns}>
-          {game.canAddLogs() && <Btn alt label={`${LOGS.e} +${LOGS.moves} mosse (${LOGS.cost} 🪙)`} onPress={() => game.addLogs()} />}
+          {game.canAddLogs() && <Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${LOGS.cost} gettoni)`} onPress={() => game.addLogs()} />}
           <Btn label="Riprova" onPress={() => game.retry()} />
         </View>
-        {game.canAddLogs() && <Text style={styles.small}>Hai {game.progress.coins} 🪙. Con un po’ di legna il forno regge ancora {LOGS.moves} mosse.</Text>}
+        {game.canAddLogs() && <Text style={styles.small}>Hai {game.progress.coins} gettoni. Con un po’ di legna il forno regge ancora {LOGS.moves} mosse.</Text>}
         {toMap}
       </>
     );
@@ -532,11 +545,22 @@ function GameModal({ game, onMap }) {
   );
 }
 
-function Btn({ label, onPress, alt }) {
+function Btn({ label, onPress, alt, icon }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.btn, alt && styles.btnAlt, pressed && styles.btnPressed]}>
+      {icon && <Icon name={icon} size={24} />}
       <Text style={[styles.btnT, alt && { color: C.wood }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+// Riga dei consigli: icona disegnata a sinistra, testo a destra.
+function Help({ icon, children }) {
+  return (
+    <View style={styles.helpRow}>
+      <Icon name={icon} size={22} />
+      <Text style={[styles.helpT, { flex: 1 }]}>{children}</Text>
+    </View>
   );
 }
 
@@ -548,15 +572,13 @@ const styles = StyleSheet.create({
   h1: { color: C.cream, fontFamily: F.display, fontSize: 26, letterSpacing: 0.3, textShadowColor: 'rgba(0,0,0,.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
-  iconBtnT: { fontSize: 16 },
   score: { flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   scoreN: { color: C.saffron, fontFamily: F.display, fontSize: 18 },
   scoreL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
 
   // La comanda: un foglietto di carta con il cliente, la richiesta e il contamosse.
   order: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 4, borderBottomColor: C.creamDark, minHeight: 74 },
-  faceWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center' },
-  face: { fontSize: 30, includeFontPadding: false },
+  faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.2 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
   orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.8, lineHeight: 17 },
@@ -567,29 +589,38 @@ const styles = StyleSheet.create({
   movesL: { color: '#fff', fontFamily: F.bodyBold, fontSize: 10, marginTop: -2 },
 
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,.35)', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
+  // La comanda degli ingredienti: carta, testo scuro. Gli attrezzi invece sono legno: non si confondono.
+  goalsBox: { backgroundColor: C.cream, borderRadius: 12, paddingHorizontal: 7, paddingTop: 4, paddingBottom: 6, borderBottomWidth: 3, borderBottomColor: C.creamDark, gap: 3 },
+  boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 10, letterSpacing: 0.4, textTransform: 'uppercase' },
+  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.creamDark, borderRadius: 9, paddingLeft: 3, paddingRight: 7, paddingVertical: 2, minHeight: 28 },
   goalDone: { backgroundColor: C.basil },
-  goalE: { fontSize: 16, includeFontPadding: false },
-  goalN: { color: C.cream, fontFamily: F.display, fontSize: 16, includeFontPadding: false },
-  // Attrezzi del pizzaiolo e gettoni.
-  tools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  coins: { backgroundColor: 'rgba(0,0,0,.35)', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5 },
-  coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 15, includeFontPadding: false },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.woodLight, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 3, borderBottomColor: '#4e2f1a' },
-  toolOn: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
+  goalN: { color: C.wood, fontFamily: F.display, fontSize: 16, includeFontPadding: false },
+  // Attrezzi del pizzaiolo: pulsanti quadrati di legno con il cartellino del prezzo, e il borsellino dei gettoni.
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wallet: { gap: 1 },
+  walletL: { color: C.cream, fontFamily: F.bodyBold, fontSize: 10, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.7 },
+  walletRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
+  tool: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.woodLight, borderRadius: 12, borderWidth: 2, borderColor: C.woodEdge, borderBottomWidth: 4, borderBottomColor: '#4e2f1a' },
+  toolOn: { backgroundColor: C.saffron, borderColor: '#fff', borderBottomColor: C.saffronDark },
   toolPoor: { opacity: 0.45 },
-  toolE: { fontSize: 17, includeFontPadding: false },
-  toolN: { color: C.cream, fontFamily: F.display, fontSize: 14, includeFontPadding: false },
+  toolPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
+  price: { position: 'absolute', right: -7, bottom: -7, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: C.wood, borderRadius: 999, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1.5, borderColor: C.saffron },
+  priceOn: { backgroundColor: C.tomato },
+  priceT: { color: C.saffron, fontFamily: F.display, fontSize: 12, includeFontPadding: false },
   rushBox: { gap: 6, paddingHorizontal: 4 },
   rushT: { color: C.cream, fontFamily: F.body, fontSize: 16 },
   rushN: { color: C.saffron, fontFamily: F.display, fontSize: 20 },
-  reward: { color: C.basilDark, fontFamily: F.display, fontSize: 17, textAlign: 'center', marginTop: 6 },
+  rewardRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 6 },
+  rewardItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  reward: { color: C.basilDark, fontFamily: F.display, fontSize: 17, textAlign: 'center' },
   tip: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 12, lineHeight: 16 },
 
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
   card: { backgroundColor: C.cream, borderRadius: 24, padding: 22, width: '100%', maxWidth: 360, borderBottomWidth: 6, borderBottomColor: C.creamDark },
-  big: { fontSize: 54, textAlign: 'center', includeFontPadding: false },
+  bigIcon: { alignSelf: 'center' },
+  pauseIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 32, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center' },
   h2: { color: C.wood, fontFamily: F.display, fontSize: 24, textAlign: 'center', marginVertical: 4, lineHeight: 28 },
   p: { color: C.wood, fontFamily: F.body, fontSize: 15, textAlign: 'center', marginVertical: 4 },
   quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.85 },
@@ -597,15 +628,15 @@ const styles = StyleSheet.create({
   strong: { fontFamily: F.bodyBold },
   list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.creamDark, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
-  chipE: { fontSize: 16, includeFontPadding: false },
+  chipDone: { backgroundColor: '#b9dcae' },
   chipN: { color: C.wood, fontFamily: F.display, fontSize: 15, includeFontPadding: false },
   help: { backgroundColor: '#f6e7cc', borderRadius: 14, padding: 12, marginTop: 8, gap: 6 },
+  helpRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   helpT: { color: C.wood, fontFamily: F.body, fontSize: 13.5, lineHeight: 18 },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 2 },
-  stars: { fontSize: 30, textAlign: 'center', includeFontPadding: false },
-  fly: { position: 'absolute', left: 0, top: 0, width: 30, height: 30, lineHeight: 30, fontSize: 24, textAlign: 'center', includeFontPadding: false },
+  fly: { position: 'absolute', left: 0, top: 0, width: 30, height: 30 },
   btns: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' },
-  btn: { backgroundColor: C.tomato, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: 4, borderBottomColor: C.tomatoDark },
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.tomato, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: 4, borderBottomColor: C.tomatoDark },
   btnAlt: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
   btnPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
   btnT: { color: '#fff', fontFamily: F.display, fontSize: 18, letterSpacing: 0.3 },

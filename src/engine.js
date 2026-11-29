@@ -441,8 +441,8 @@ export class Game {
     const combo = comboClear(this.grid, a, b);
     if (combo) {
       this.spendMove();
-      if (combo.kind === 'all') this.say('Forno a 900 gradi! 🔥');
-      else if (combo.kind === 'fire') this.say('Tutti in forno! 🔥');
+      if (combo.kind === 'all') this.say('Forno a 900 gradi!');
+      else if (combo.kind === 'fire') this.say('Tutti in forno!');
       else if (combo.kind === 'cross') this.say('Doppio forno!');
       haptic('heavy'); sfx('fire');
       await this.clearSet(new Set(combo.keys), new Map(), 2);
@@ -521,7 +521,7 @@ export class Game {
     this.score += pts;
     if (n) { this.fx({ kind: 'float', text: '+' + pts, r: sr / n, c: scc / n }); haptic('light'); if (!created.length && !fired) sfx('pop' + Math.min(combo, 4)); }
     if (pine && this.lvl.nonno) sfx('nonno');
-    if (pine && this.lvl.nonno) this.say(NONNO[this.nonnoCount++ % NONNO.length], '👴', true);
+    if (pine && this.lvl.nonno) this.say(NONNO[this.nonnoCount++ % NONNO.length], 'gennaro', true);
     this.emit();
     await wait(180);
     removed.forEach(({ x }) => this.tiles.delete(x.id));

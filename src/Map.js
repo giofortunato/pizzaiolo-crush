@@ -4,17 +4,19 @@ import { LEVELS, levelFor } from './data';
 import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, DAILY_COINS } from './progress';
 import { C, F } from './theme';
 import { CREDITS } from './music';
+import { Icon } from './icons';
+import { Avatar } from './avatars';
 
 const RUSH_UNLOCK = 3; // l'ora di punta si apre dopo tre ordini serviti
 
 // Interruttore tondo delle impostazioni (suoni, musica, vibrazione).
-function Toggle({ on, emoji, off, label, onPress }) {
+function Toggle({ on, icon, off, label, onPress }) {
   return (
     <Pressable
       onPress={onPress} hitSlop={6} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
       style={[styles.toggle, !on && styles.toggleOff]}
     >
-      <Text style={styles.toggleT}>{on ? emoji : off}</Text>
+      <Icon name={on ? icon : off} size={22} />
     </Pressable>
   );
 }
@@ -37,20 +39,21 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
       <View style={styles.header}>
         <Text style={styles.h1}>Pizzaiolo Pazzo</Text>
         <View style={styles.totals}>
-          <Text style={styles.total}>⭐ {totalStars(p)}<Text style={styles.totalOf}> / {count * 3}</Text></Text>
+          <View style={styles.totalRow}><Icon name="star" size={16} /><Text style={styles.total}>{totalStars(p)}<Text style={styles.totalOf}> / {count * 3}</Text></Text></View>
           <Text style={styles.total}>{totalScore(p)}<Text style={styles.totalOf}> punti</Text></Text>
         </View>
       </View>
 
       <View style={styles.bar}>
         <View style={styles.coins} accessible accessibilityLabel={`${p.coins} gettoni`}>
-          <Text style={styles.coinsT}>🪙 {p.coins}</Text>
+          <Icon name="coin" size={18} style={{ alignSelf: 'center' }} />
+          <Text style={styles.coinsT}>{p.coins}</Text>
           <Text style={styles.coinsL}>gettoni</Text>
         </View>
         <View style={styles.toggles}>
-          <Toggle on={!settings.muted} emoji="🔊" off="🔇" label="Effetti sonori" onPress={settings.toggleMute} />
-          <Toggle on={settings.music} emoji="🎵" off="🎵" label="Musica" onPress={settings.toggleMusic} />
-          <Toggle on={settings.haptics} emoji="📳" off="📴" label="Vibrazione" onPress={settings.toggleHaptics} />
+          <Toggle on={!settings.muted} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleMute} />
+          <Toggle on={settings.music} icon="music" off="music" label="Musica" onPress={settings.toggleMusic} />
+          <Toggle on={settings.haptics} icon="vibrate" off="vibrate" label="Vibrazione" onPress={settings.toggleHaptics} />
         </View>
       </View>
 
@@ -60,11 +63,11 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
           accessibilityLabel={`Pizza del giorno: ${daily.pizza}. ${dailyOk ? 'Già servita oggi' : 'Da servire'}. Serie di ${streak} giorni`}
           style={({ pressed }) => [styles.special, dailyOk && styles.specialDone, pressed && styles.nodePressed]}
         >
-          <Text style={styles.specialE}>📅</Text>
+          <Icon name="calendar" size={34} />
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Pizza del giorno: {daily.pizza}</Text>
             <Text style={styles.specialS}>
-              {dailyOk ? 'Servita ✓ Torna domani.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${DAILY_COINS} 🪙.`}
+              {dailyOk ? 'Servita! Torna domani.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${DAILY_COINS} gettoni.`}
               {streak > 0 ? ` Serie: ${streak} ${streak === 1 ? 'giorno' : 'giorni'}.` : ''}
             </Text>
           </View>
@@ -74,7 +77,7 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
           accessibilityLabel={rushOpen ? `Ora di punta. Record ${p.rush} punti` : `Ora di punta, chiusa: servi ${RUSH_UNLOCK} ordini per aprirla`}
           style={({ pressed }) => [styles.special, !rushOpen && styles.nodeLocked, pressed && styles.nodePressed]}
         >
-          <Text style={styles.specialE}>{rushOpen ? '⏱️' : '🔒'}</Text>
+          <Icon name={rushOpen ? 'timer' : 'lock'} size={34} />
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Ora di punta</Text>
             <Text style={styles.specialS}>{rushOpen ? `60 secondi, più punti che puoi. Record: ${p.rush}.` : `Servi ${RUSH_UNLOCK} ordini per aprirla.`}</Text>
@@ -91,12 +94,12 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
               style={({ pressed }) => [styles.node, { width: nodeW }, next && styles.nodeNext, !open && styles.nodeLocked, pressed && styles.nodePressed]}
             >
               <Text style={styles.no}>{i + 1}</Text>
-              <Text style={styles.face}>{open ? lvl.face : '🔒'}</Text>
+              <View style={styles.face}>{open ? <Avatar id={lvl.face} size={48} /> : <Icon name="lock" size={34} />}</View>
               <Text style={styles.pizza} numberOfLines={2}>{lvl.pizza}</Text>
-              {open && !next && <Text style={styles.stars}>{'⭐'.repeat(stars)}{'☆'.repeat(3 - stars)}</Text>}
+              {open && !next && <View style={styles.stars}>{[0, 1, 2].map((s) => <Icon key={s} name={s < stars ? 'star' : 'starEmpty'} size={16} />)}</View>}
               {next && <Text style={styles.play}>{resumable === i ? 'Riprendi' : 'Gioca'}</Text>}
               {open && !next && resumable === i && <Text style={styles.badge}>in corso</Text>}
-              {open && (lvl.dough || lvl.flour) ? <Text style={styles.ob}>{lvl.dough ? '🫓' : ''}{lvl.flour ? '🌫️' : ''}</Text> : null}
+              {open && (lvl.dough || lvl.flour) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={15} /> : null}{lvl.flour ? <Icon name="flour" size={15} /> : null}</View> : null}
             </Pressable>
           );
         })}
@@ -132,6 +135,7 @@ const styles = StyleSheet.create({
   h1: { color: C.cream, fontFamily: F.display, fontSize: 26, letterSpacing: 0.3, textShadowColor: 'rgba(0,0,0,.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   totals: { alignItems: 'flex-end' },
   total: { color: C.saffron, fontFamily: F.display, fontSize: 16 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   totalOf: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
 
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -141,12 +145,10 @@ const styles = StyleSheet.create({
   toggles: { flexDirection: 'row', gap: 8 },
   toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
   toggleOff: { opacity: 0.4 },
-  toggleT: { fontSize: 17 },
 
   // Pizza del giorno e ora di punta: comande larghe in cima alla lista.
   special: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, borderBottomWidth: 4, borderBottomColor: C.creamDark },
   specialDone: { backgroundColor: '#dff0d8', borderBottomColor: '#b5d6a7' },
-  specialE: { fontSize: 28, includeFontPadding: false },
   specialT: { color: C.wood, fontFamily: F.display, fontSize: 16 },
   specialS: { color: C.wood, fontFamily: F.body, fontSize: 12.5, opacity: 0.8, lineHeight: 16 },
   credits: { color: C.cream, fontFamily: F.body, fontSize: 11, opacity: 0.45, textAlign: 'center' },
@@ -159,10 +161,10 @@ const styles = StyleSheet.create({
   nodeLocked: { opacity: 0.35 },
   nodePressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
   no: { position: 'absolute', left: 8, top: 6, color: C.tomato, fontFamily: F.display, fontSize: 14 },
-  ob: { position: 'absolute', right: 6, top: 6, fontSize: 11 },
-  face: { fontSize: 34, includeFontPadding: false, marginTop: 6 },
+  ob: { position: 'absolute', right: 6, top: 6, flexDirection: 'row', gap: 1 },
+  face: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 },
   pizza: { color: C.wood, fontFamily: F.display, fontSize: 13.5, lineHeight: 16, textAlign: 'center', marginTop: 2, minHeight: 32 },
-  stars: { fontSize: 14, marginTop: 2, color: C.wood, includeFontPadding: false },
+  stars: { flexDirection: 'row', gap: 1, marginTop: 2 },
   play: { color: '#fff', fontFamily: F.display, fontSize: 14, backgroundColor: C.tomato, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, marginTop: 2, overflow: 'hidden' },
   badge: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 10, marginTop: 1 },
 

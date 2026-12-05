@@ -45,13 +45,19 @@ const mozzarella = () => (
     <Ellipse cx={38} cy={46} rx={9} ry={6} fill="#fff" />
   </G>
 );
+// Basilico: una foglia sola, larga, lucida e nervata, come quelle sulla margherita.
+const basilLeaf = (cx, cy, rx, ry, rot, fill, light, vein) => (
+  <G transform={`translate(${cx} ${cy}) rotate(${rot})`}>
+    <Path d={`M0 ${-ry} C${rx * 1.3} ${-ry * 0.5} ${rx * 1.15} ${ry * 0.7} 0 ${ry} C${-rx * 1.15} ${ry * 0.7} ${-rx * 1.3} ${-ry * 0.5} 0 ${-ry} Z`} fill={fill} {...out} strokeWidth={3} />
+    <Path d={`M0 ${-ry + 4} C${-rx * 1.05} ${-ry * 0.4} ${-rx * 0.95} ${ry * 0.55} 0 ${ry - 3} Z`} fill={light} />
+    <Path d={`M0 ${ry - 2} L0 ${-ry + 5} M0 ${-ry * 0.35} Q${-rx * 0.45} ${-ry * 0.22} ${-rx * 0.75} ${ry * 0.02} M0 ${-ry * 0.35} Q${rx * 0.45} ${-ry * 0.22} ${rx * 0.75} ${ry * 0.02} M0 ${ry * 0.15} Q${-rx * 0.45} ${ry * 0.28} ${-rx * 0.7} ${ry * 0.5} M0 ${ry * 0.15} Q${rx * 0.45} ${ry * 0.28} ${rx * 0.7} ${ry * 0.5}`} stroke={vein} strokeWidth={2.2} {...line} />
+  </G>
+);
 const basil = () => (
-  <G>
-    <Path d="M52 88 C80 82 92 52 78 28 C58 38 48 64 52 88 Z" fill="#2a8048" {...out} />
-    <Path d="M53 84 C60 64 68 46 77 31" stroke="#1a5a30" strokeWidth={3} {...line} />
-    <Path d="M48 90 C18 82 10 48 32 18 C52 34 60 66 48 90 Z" fill="#3fae60" {...out} />
-    <Path d="M47 86 C42 64 38 42 32 22" stroke="#1f6c3a" strokeWidth={3} {...line} />
-    <Path d="M28 40 Q22 36 20 30" stroke="#8fd6a3" strokeWidth={3} {...line} />
+  <G transform="rotate(-18 50 52)">
+    <Stroke d="M50 86 L50 98" color="#2f7d45" w={5} />
+    {basilLeaf(50, 48, 26, 40, 0, '#2f9a52', '#5cc47a', '#1d6435')}
+    <Ellipse cx={38} cy={30} rx={5} ry={9} transform="rotate(-20 38 30)" fill="#bdf0c9" opacity={0.8} />
   </G>
 );
 const mushroom = () => (
@@ -64,13 +70,16 @@ const mushroom = () => (
     <Path d="M20 48 Q22 30 36 22" stroke="#d78b45" strokeWidth={4} {...line} />
   </G>
 );
+// Olive: una verde col peperone e una nera, con due foglie d'ulivo.
 const olives = () => (
   <G>
-    <Ellipse cx={64} cy={50} rx={21} ry={28} transform="rotate(22 64 50)" fill="#2b2530" {...out} />
-    <Ellipse cx={58} cy={38} rx={4} ry={7} transform="rotate(22 58 38)" fill="#6d6478" />
-    <Ellipse cx={36} cy={58} rx={21} ry={28} transform="rotate(-18 36 58)" fill="#7f9c2e" {...out} />
-    <Ellipse cx={39} cy={45} rx={7} ry={8} fill="#d6402b" stroke={O} strokeWidth={2.5} />
-    <Ellipse cx={28} cy={66} rx={4} ry={8} transform="rotate(-18 28 66)" fill="#b4cf5e" />
+    <Path d="M50 30 C40 18 26 12 12 14 C20 26 34 32 50 30 Z" fill="#8aa37a" {...out} strokeWidth={3} />
+    <Path d="M50 30 C58 16 72 8 88 8 C82 22 68 30 50 30 Z" fill="#6f8c5e" {...out} strokeWidth={3} />
+    <Ellipse cx={66} cy={58} rx={19} ry={25} transform="rotate(22 66 58)" fill="#2b2530" {...out} />
+    <Ellipse cx={61} cy={47} rx={4} ry={7} transform="rotate(22 61 47)" fill="#6d6478" />
+    <Ellipse cx={37} cy={64} rx={19} ry={25} transform="rotate(-18 37 64)" fill="#7f9c2e" {...out} />
+    <Ellipse cx={40} cy={52} rx={7} ry={7.5} fill="#d6402b" stroke={O} strokeWidth={2.5} />
+    <Ellipse cx={29} cy={72} rx={4} ry={8} transform="rotate(-18 29 72)" fill="#b4cf5e" />
   </G>
 );
 const chili = () => (
@@ -90,13 +99,16 @@ const pineapple = () => (
     ))}
   </G>
 );
+// Aglio: testa a spicchi con le venature viola e le radichette, più uno spicchio staccato.
 const garlic = () => (
   <G>
-    <Path d="M44 92 L42 97 M50 92 L50 98 M56 92 L58 97" stroke={O} strokeWidth={2.5} {...line} />
-    <Path d="M50 18 C50 32 16 40 18 66 C20 86 38 92 50 92 C62 92 80 86 82 66 C84 40 50 32 50 18 Z" fill="#fbf6ee" {...out} />
-    <Path d="M50 32 C38 46 34 70 42 90 M50 32 C62 46 66 70 58 90" stroke="#cbb8dc" strokeWidth={3} {...line} />
-    <Path d="M25 72 Q32 86 42 89" stroke="#a983c4" strokeWidth={4} {...line} />
-    <Path d="M45 19 L50 6 L55 19 Z" fill="#fbf6ee" {...out} strokeWidth={3} />
+    <Path d="M38 90 L36 97 M44 91 L43 98 M50 91 L50 98 M56 91 L57 97" stroke={O} strokeWidth={2.5} {...line} />
+    <Path d="M46 14 C44 26 38 30 28 36 C14 44 10 62 18 76 C24 88 38 92 46 90 C56 92 68 88 74 76 C80 62 76 44 64 36 C56 30 50 26 46 14 Z" fill="#f7eefa" {...out} />
+    <Path d="M46 30 C34 44 30 68 36 89 M46 30 C58 44 62 68 56 89 M46 32 L46 90" stroke="#c7b0d8" strokeWidth={3} {...line} />
+    <Path d="M22 60 Q24 76 34 86 M70 60 Q68 76 58 86" stroke="#9d6cc0" strokeWidth={5} {...line} />
+    <Path d="M42 16 L46 3 L50 16 Z" fill="#f7eefa" {...out} strokeWidth={3} />
+    <Path d="M72 66 C84 62 94 74 90 90 C80 94 70 84 72 66 Z" fill="#fbf6ee" {...out} strokeWidth={3} />
+    <Path d="M76 72 Q80 80 86 86" stroke="#9d6cc0" strokeWidth={3} {...line} />
   </G>
 );
 const anchovy = () => (
@@ -116,13 +128,16 @@ const eggplant = () => (
     <Stroke d="M52 26 Q54 14 64 9" color="#2f8f4e" w={5} />
   </G>
 );
+// Cipolla rossa: intera, con la punta secca e le radici, e una fetta ad anelli davanti.
 const onion = () => (
   <G>
-    <Circle cx={50} cy={52} r={38} fill="#f6e6f2" {...out} />
-    <Circle cx={50} cy={52} r={29} fill="none" stroke="#a5559a" strokeWidth={4} />
-    <Circle cx={50} cy={52} r={20} fill="none" stroke="#a5559a" strokeWidth={4} />
-    <Circle cx={50} cy={52} r={11} fill="none" stroke="#a5559a" strokeWidth={4} />
-    <Circle cx={50} cy={52} r={3} fill="#a5559a" />
+    <Path d="M58 92 L56 98 M64 93 L64 99 M70 92 L72 97" stroke={O} strokeWidth={2.5} {...line} />
+    <Path d="M62 16 C56 30 32 36 32 62 C32 82 48 92 64 92 C80 92 94 82 94 62 C94 36 68 30 62 16 Z" fill="#a8406f" {...out} />
+    <Path d="M62 26 C50 40 44 62 50 88 M62 26 C74 40 80 62 76 88" stroke="#d27aa3" strokeWidth={3} {...line} />
+    <Path d="M58 18 Q62 4 70 8" stroke="#8a5a35" strokeWidth={4} {...line} />
+    <Circle cx={28} cy={70} r={22} fill="#fbeef4" {...out} />
+    <Circle cx={28} cy={70} r={15} fill="none" stroke="#b0548a" strokeWidth={3.5} />
+    <Circle cx={28} cy={70} r={8} fill="none" stroke="#b0548a" strokeWidth={3.5} />
   </G>
 );
 const bacon = () => (
@@ -320,6 +335,14 @@ const map = () => (
     <Path d="M70 34 L78 42 M78 34 L70 42" stroke="#d6402b" strokeWidth={4.5} {...line} />
   </G>
 );
+// Ordini: due comande di carta impilate, con le righe scritte e i dentelli in fondo.
+const orders = () => (
+  <G>
+    <Path d="M34 10 L84 10 L84 74 L78 80 L72 74 L66 80 L60 74 L54 80 L48 74 L42 80 L34 74 Z" fill="#c9b392" />
+    <Path d="M16 22 L66 22 L66 86 L60 92 L54 86 L48 92 L42 86 L36 92 L30 86 L24 92 L16 86 Z" fill={CREAM} />
+    <Path d="M26 38 L56 38 M26 52 L56 52 M26 66 L46 66" stroke="#d6402b" strokeWidth={6} {...line} />
+  </G>
+);
 const speaker = <Path d="M14 38 L30 38 L50 20 L50 80 L30 62 L14 62 Z" fill={CREAM} strokeLinejoin="round" />;
 const soundOn = () => (
   <G>{speaker}<Path d="M62 36 Q70 50 62 64 M72 26 Q86 50 72 74" stroke={CREAM} strokeWidth={7} {...line} /></G>
@@ -345,7 +368,7 @@ const vibrate = () => (
 
 export const ICON = {
   pizza, pala, dough, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
-  pause, map, soundOn, soundOff, music, vibrate,
+  pause, map, orders, soundOn, soundOff, music, vibrate,
 };
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });
 

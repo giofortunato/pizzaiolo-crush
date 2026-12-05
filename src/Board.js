@@ -5,10 +5,10 @@ import { Icon } from './icons';
 import { C, F } from './theme';
 import { motion } from './motion';
 
-export const PAD = 6;
+export const PAD = 3;
 
 const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
-  const g = cell * 0.05, size = cell - 2 * g;
+  const g = cell * 0.03, size = cell - 2 * g; // tessere fitte: più spazio al disegno
   // La Pala si riconosce dal tipo: quando viene usata perde `sp` ma resta a schermo finché sparisce.
   const pala = sp === 'bomb' || t >= BOMB;
   const dough = t === DOUGH;
@@ -27,7 +27,7 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
         dough && hp < 2 && styles.doughHalf,
       ]}
     >
-      <Icon name={pala ? 'pala' : dough ? 'dough' : t} size={size * 0.74} />
+      <Icon name={pala ? 'pala' : dough ? 'dough' : t} size={size * 0.86} />
       {lock && <View style={[styles.flour, { borderRadius: size * 0.2 }]} />}
       {sp === 'row' && <View style={[styles.stripe, { left: '10%', right: '10%', bottom: '7%', height: '12%' }]} />}
       {sp === 'col' && <View style={[styles.stripe, { top: '10%', bottom: '10%', right: '7%', width: '12%' }]} />}
@@ -89,7 +89,7 @@ function Hand({ guide, cell }) {
   );
 }
 
-const BORDER = 6, EDGE_TOP = 2, EDGE_BOTTOM = 5;
+const BORDER = 5, EDGE_TOP = 2, EDGE_BOTTOM = 5;
 
 // Per chi disegna sopra la scacchiera: dove inizia la griglia dentro al tagliere e quanto è grande una cella.
 export const INSET_X = BORDER + PAD, INSET_Y = BORDER + EDGE_TOP + PAD;

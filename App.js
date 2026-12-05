@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
-import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Stop, Rect, Path, Line } from 'react-native-svg';
 import { Game } from './src/engine';
 import { T, TOOLS, LOGS, RUSH_SECONDS } from './src/data';
 import { C, F } from './src/theme';
@@ -42,6 +42,27 @@ function OvenGlow({ width, height }) {
         </RadialGradient>
       </Defs>
       <Rect x="0" y="0" width={width} height={height} fill="url(#glow)" />
+    </Svg>
+  );
+}
+
+// Bordo inferiore della comanda: dentelli di carta strappata.
+function TicketEdge({ width }) {
+  const n = Math.max(8, Math.round(width / 14)), w = width / n, h = 7;
+  let d = `M0 0 L${width} 0`;
+  for (let i = n; i > 0; i--) d += ` L${(i - 0.5) * w} ${h} L${(i - 1) * w} 0`;
+  return (
+    <Svg width={width} height={h} style={{ marginTop: -1 }} pointerEvents="none">
+      <Path d={d + ' Z'} fill={C.cream} />
+    </Svg>
+  );
+}
+
+// Linea tratteggiata dove si strappa la comanda.
+function Perforation({ width }) {
+  return (
+    <Svg width={width} height={2} pointerEvents="none">
+      <Line x1={0} y1={1} x2={width} y2={1} stroke={C.creamDark} strokeWidth={2} strokeDasharray="5 4" />
     </Svg>
   );
 }
@@ -241,6 +262,8 @@ function GameScreen({ game, onMap, muted, onMute }) {
   const [layerRef, layerBox, onLayerLayout] = useBox();
   const [boardRef, boardBox, onBoardLayout] = useBox();
   const [pizzaRef, pizzaBox, onPizzaLayout] = useBox();
+  const [bottomH, setBottomH] = useState(0);
+  const [ticketW, setTicketW] = useState(0);
   const pizzaScale = useState(() => new Animated.Value(1))[0];
   const onLand = () => {
     pizzaScale.setValue(1.14);
@@ -263,8 +286,12 @@ function GameScreen({ game, onMap, muted, onMute }) {
   return (
     <>
       <View ref={layerRef} onLayout={onLayerLayout} style={[styles.app, { width: layout.colW }]}>
+        {/* In partita niente titolo: a sinistra i punti, a destra i comandi. */}
         <View style={styles.header}>
-          <Text style={[styles.h1, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit>Pizzaiolo Pazzo</Text>
+          <View style={styles.score} accessible accessibilityLabel={`${game.score} punti`}>
+            <Text style={styles.scoreN}>{game.score}</Text>
+            <Text style={styles.scoreL}>punti</Text>
+          </View>
           <View style={styles.headerRight}>
             <Pressable
               onPress={() => game.pause()} disabled={!game.canPause()} hitSlop={8}
@@ -273,8 +300,9 @@ function GameScreen({ game, onMap, muted, onMute }) {
             >
               <Icon name="pause" size={16} />
             </Pressable>
-            <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" accessibilityLabel="Mappa degli ordini" style={styles.iconBtn}>
-              <Icon name="map" size={20} />
+            <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" accessibilityLabel="Torna agli ordini" style={styles.textBtn}>
+              <Icon name="orders" size={20} />
+              <Text style={styles.textBtnT}>Ordini</Text>
             </Pressable>
             <Pressable
               onPress={onMute}
@@ -285,23 +313,38 @@ function GameScreen({ game, onMap, muted, onMute }) {
             >
               <Icon name={muted ? 'soundOff' : 'soundOn'} size={20} />
             </Pressable>
-            <View style={styles.score}>
-              <Text style={styles.scoreN}>{game.score}</Text>
-              <Text style={styles.scoreL}>punti</Text>
-            </View>
           </View>
         </View>
 
+        {/* La comanda: un solo foglietto con il cliente, le mosse e gli ingredienti da mettere, strappato in fondo. */}
+        <View onLayout={(e) => setTicketW(e.nativeEvent.layout.width)}>
         <View style={styles.order}>
+          <View style={styles.orderTop}>
           <Face face={(talk && talk.face) || lvl.face} talking={talk ? talk.text : ''} />
           <View style={{ flex: 1 }}>
             <Text style={styles.orderNo}>{rush ? 'Ora di punta' : game.mode === 'daily' ? 'Pizza del giorno' : `Ordine ${game.lvlIdx + 1}`}</Text>
-            <Text style={styles.orderTitle} numberOfLines={1}>{rush ? 'Sala piena!' : `${lvl.pizza} per ${lvl.who}`}</Text>
+            <Text style={styles.orderTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Sala piena!' : `${lvl.pizza} per ${lvl.who}`}</Text>
             <Text style={[styles.orderSay, talk && talk.hot && styles.hot]} numberOfLines={2}>{talk ? talk.text : lvl.hi}</Text>
           </View>
           {rush
             ? <Moves moves={game.timeLeft} label="secondi" low={game.timeLeft <= 10 && !game.over} />
             : <Moves moves={game.moves} low={game.moves <= 3 && !game.over} />}
+          </View>
+          {!rush && (
+            <>
+              {ticketW > 0 && <Perforation width={ticketW - 24} />}
+              <View style={styles.goalsRow}>
+                <Text style={styles.boxL}>Mancano</Text>
+                <View style={styles.goals}>
+                  {Object.keys(lvl.need).map((k) => (
+                    <Goal key={k} t={+k} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />
+                  ))}
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+        {ticketW > 0 && <TicketEdge width={ticketW} />}
         </View>
 
         <View ref={boardRef} onLayout={onBoardLayout} style={{ alignSelf: 'center' }}>
@@ -314,24 +357,16 @@ function GameScreen({ game, onMap, muted, onMute }) {
             <Text style={styles.tip}>Niente ordine e niente mosse contate: fai più file che puoi prima che scada il tempo.</Text>
           </View>
         ) : (
-          <View style={styles.bottom}>
+          // La parte bassa prende l'altezza che resta e la pizza si adatta: più grande sui telefoni alti.
+          <View style={styles.bottom} onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}>
             <Animated.View ref={pizzaRef} onLayout={onPizzaLayout} style={{ transform: [{ scale: pizzaScale }] }}>
-              <Pizza size={layout.pizza} lvl={lvl} got={game.got} spots={game.spots} />
+              <Pizza size={Math.round(Math.max(layout.pizza, Math.min(layout.pizzaMax, layout.colW * 0.46, bottomH - 16)))} lvl={lvl} got={game.got} spots={game.spots} />
             </Animated.View>
             <View style={{ flex: 1, gap: 8 }}>
-              {/* La comanda: cosa manca sulla pizza. Foglietto di carta, come quello in cima. */}
-              <View style={styles.goalsBox}>
-                <Text style={styles.boxL}>Sulla pizza</Text>
-                <View style={styles.goals}>
-                  {Object.keys(lvl.need).map((k) => (
-                    <Goal key={k} t={+k} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />
-                  ))}
-                </View>
-              </View>
-              {/* Attrezzi: pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
+              {/* Bonus (coltello e forchetta): pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
               <View style={styles.tools}>
                 <View style={styles.wallet} accessible accessibilityLabel={`${coins} gettoni`}>
-                  <Text style={styles.walletL}>Attrezzi</Text>
+                  <Text style={styles.walletL}>Bonus</Text>
                   <View style={styles.walletRow}><Icon name="coin" size={16} /><Text style={styles.coinsT}>{coins}</Text></View>
                 </View>
                 {Object.keys(TOOLS).map((k) => {
@@ -431,7 +466,7 @@ function GameModal({ game, onMap }) {
         )}
         {game.mode === 'level' && game.lvlIdx === 1 && (
           <View style={styles.help}>
-            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>. Sotto la scacchiera li spendi in attrezzi.</Help>
+            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>. Sotto la scacchiera li spendi nei bonus.</Help>
             <Help icon="knife"><Text style={styles.strong}>Coltello</Text> (1 gettone): toglie un ingrediente.</Help>
             <Help icon="fork"><Text style={styles.strong}>Forchetta</Text> (2 gettoni): infilza una riga intera.</Help>
             <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>
@@ -569,15 +604,18 @@ const styles = StyleSheet.create({
   app: { flex: 1, paddingHorizontal: 12, paddingTop: 6, gap: 10 },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
-  h1: { color: C.cream, fontFamily: F.display, fontSize: 26, letterSpacing: 0.3, textShadowColor: 'rgba(0,0,0,.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
+  textBtn: { height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,.3)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 9, paddingRight: 12 },
+  textBtnT: { color: C.cream, fontFamily: F.bodyBold, fontSize: 14 },
   score: { flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   scoreN: { color: C.saffron, fontFamily: F.display, fontSize: 18 },
   scoreL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
 
   // La comanda: un foglietto di carta con il cliente, la richiesta e il contamosse.
-  order: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 4, borderBottomColor: C.creamDark, minHeight: 74 },
+  order: { backgroundColor: C.cream, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12, gap: 6 },
+  orderTop: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
+  goalsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.2 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
@@ -588,18 +626,17 @@ const styles = StyleSheet.create({
   movesN: { color: '#fff', fontFamily: F.display, fontSize: 26, lineHeight: 28, includeFontPadding: false },
   movesL: { color: '#fff', fontFamily: F.bodyBold, fontSize: 10, marginTop: -2 },
 
-  bottom: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bottom: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 },
   // La comanda degli ingredienti: carta, testo scuro. Gli attrezzi invece sono legno: non si confondono.
-  goalsBox: { backgroundColor: C.cream, borderRadius: 12, paddingHorizontal: 7, paddingTop: 4, paddingBottom: 6, borderBottomWidth: 3, borderBottomColor: C.creamDark, gap: 3 },
-  boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 10, letterSpacing: 0.4, textTransform: 'uppercase' },
-  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 13 },
+  goals: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.creamDark, borderRadius: 9, paddingLeft: 3, paddingRight: 7, paddingVertical: 2, minHeight: 28 },
   goalDone: { backgroundColor: C.basil },
   goalN: { color: C.wood, fontFamily: F.display, fontSize: 16, includeFontPadding: false },
   // Attrezzi del pizzaiolo: pulsanti quadrati di legno con il cartellino del prezzo, e il borsellino dei gettoni.
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wallet: { gap: 1 },
-  walletL: { color: C.cream, fontFamily: F.bodyBold, fontSize: 10, letterSpacing: 0.4, textTransform: 'uppercase', opacity: 0.7 },
+  walletL: { color: C.cream, fontFamily: F.bodyBold, fontSize: 12, opacity: 0.75 },
   walletRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
   tool: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.woodLight, borderRadius: 12, borderWidth: 2, borderColor: C.woodEdge, borderBottomWidth: 4, borderBottomColor: '#4e2f1a' },

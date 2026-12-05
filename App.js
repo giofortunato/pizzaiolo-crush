@@ -334,7 +334,7 @@ function GameScreen({ game, onMap, muted, onMute }) {
             <>
               {ticketW > 0 && <Perforation width={ticketW - 24} />}
               <View style={styles.goalsRow}>
-                <Text style={styles.boxL}>Mancano</Text>
+                <Text style={styles.boxL}>Ingredienti</Text>
                 <View style={styles.goals}>
                   {Object.keys(lvl.need).map((k) => (
                     <Goal key={k} t={+k} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />

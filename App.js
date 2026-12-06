@@ -151,15 +151,15 @@ function Moves({ moves, low, label = 'mosse' }) {
   );
 }
 
-function Goal({ icon, name, left }) {
+function Goal({ icon, name, left, small }) {
   const sc = useBump(left, left === 0);
   return (
     <Animated.View
       accessible accessibilityLabel={left ? `${name}: ne mancano ${left}` : `${name}: fatto`}
-      style={[styles.goal, !left && styles.goalDone, { transform: [{ scale: sc }] }]}
+      style={[styles.goal, small && styles.goalSmall, !left && styles.goalDone, { transform: [{ scale: sc }] }]}
     >
-      <Icon name={icon} size={22} />
-      {left ? <Text style={styles.goalN}>{left}</Text> : <Icon name="check" size={14} />}
+      <Icon name={icon} size={small ? 19 : 22} />
+      {left ? <Text style={[styles.goalN, small && styles.goalNSmall]}>{left}</Text> : <Icon name="check" size={small ? 12 : 14} />}
     </Animated.View>
   );
 }
@@ -357,9 +357,10 @@ function GameScreen({ game, onMap, muted, onMute }) {
             <>
               {ticketW > 0 && <Perforation width={ticketW - 24} />}
               <View style={styles.goalsRow}>
+                {/* Etichetta sopra, tessere sotto su tutta la larghezza; con 6 o più si stringono e restano su una riga. */}
                 <Text style={styles.boxL}>{goals.length > Object.keys(lvl.need).length ? 'Ordine' : 'Ingredienti'}</Text>
                 <View style={styles.goals}>
-                  {goals.map((g) => <Goal key={g.id} icon={g.icon} name={g.name} left={g.left} />)}
+                  {goals.map((g) => <Goal key={g.id} icon={g.icon} name={g.name} left={g.left} small={goals.length >= 6} />)}
                 </View>
               </View>
             </>
@@ -650,7 +651,7 @@ const styles = StyleSheet.create({
   // La comanda: un foglietto di carta con il cliente, la richiesta e il contamosse.
   order: { backgroundColor: C.cream, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12, gap: 6 },
   orderTop: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
-  goalsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  goalsRow: { gap: 3 },
   faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.2 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
@@ -663,11 +664,13 @@ const styles = StyleSheet.create({
 
   bottom: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 },
   // La comanda degli ingredienti: carta, testo scuro. Gli attrezzi invece sono legno: non si confondono.
-  boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 13 },
-  goals: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11.5, lineHeight: 14 },
+  goals: { flexDirection: 'row', gap: 5 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.creamDark, borderRadius: 9, paddingLeft: 3, paddingRight: 7, paddingVertical: 2, minHeight: 28 },
+  goalSmall: { gap: 2, paddingLeft: 2, paddingRight: 5, minHeight: 26 },
   goalDone: { backgroundColor: C.basil },
   goalN: { color: C.wood, fontFamily: F.display, fontSize: 16, includeFontPadding: false },
+  goalNSmall: { fontSize: 14 },
   // Attrezzi del pizzaiolo: pulsanti quadrati di legno con il cartellino del prezzo, e il borsellino dei gettoni.
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wallet: { gap: 1 },

@@ -23,6 +23,22 @@ export const PEOPLE = {
   marina: { skin: '#f3cfae', hair: '#1f8a8a', style: 'long', shirt: '#2a9db0', starfish: true },
   maresciallo: { skin: '#e2ac80', hair: '#2a1a10', style: 'short', mustache: true, hat: 'police', shirt: '#1d2433' },
   gennaro: { skin: '#efc39c', hair: '#f2f0ea', style: 'bald', mustache: true, hat: 'coppola', shirt: '#8a5a35', old: true },
+  // secondo giro di ordini (16-30)
+  carla: { skin: '#f3cfae', hair: '#c9822f', style: 'long', shirt: '#e06a9a', earrings: true },
+  gianni: { skin: '#d9a47a', hair: '#9a9a92', style: 'short', beard: 'full', hat: 'beanieRed', shirt: '#24577d' },
+  vale: { skin: '#c98b5e', hair: '#2a1a10', style: 'curly', shirt: '#6fa65a', earrings: true },
+  rossi: { skin: '#f1c7a0', hair: '#8a7a6a', style: 'bald', glasses: true, collar: true, shirt: '#dfe7ee' },
+  tonino: { skin: '#d8a074', hair: '#1e1410', style: 'short', mustache: true, beard: 'stubble', shirt: '#d6402b' },
+  angela: { skin: '#f3d2b4', hair: '#1d1d1d', style: 'none', hat: 'veil', glasses: true, shirt: '#1d1d1d', old: true },
+  matteo: { skin: '#f1c7a0', hair: '#6b4a2a', style: 'slick', glasses: true, collar: true, shirt: '#24577d' },
+  toto: { skin: '#e2ac80', hair: '#c8c4bc', style: 'short', mustache: true, shirt: '#4a6a8a', old: true },
+  ettore: { skin: '#d9a47a', hair: '#5a3a22', style: 'short', beard: 'full', hat: 'bandana', shirt: '#3a5a2a' },
+  anna: { skin: '#f6d2b6', hair: '#e3b04b', style: 'long', shirt: '#fffdf7', pearls: true, flower: true },
+  rocco: { skin: '#c98b5e', hair: '#1e1410', style: 'curly', beard: 'full', shirt: '#8a1c1c' },
+  lucia: { skin: '#f3cfae', hair: '#b5502a', style: 'bun', shirt: '#f4b942', freckles: true, flower: true },
+  capitano: { skin: '#e2ac80', hair: '#f2f0ea', style: 'short', beard: 'full', hat: 'captain', shirt: '#1d2433', old: true },
+  maestro: { skin: '#efc39c', hair: '#9a9a92', style: 'bald', mustache: true, collar: true, bowtie: true, shirt: '#8a1c1c', old: true },
+  chef: { skin: '#e8b48a', hair: '#1e1410', style: 'short', mustache: true, hat: 'chef', collar: true, shirt: '#fffdf7' },
 };
 
 // Un tono più scuro della pelle, per collo e naso.
@@ -105,6 +121,42 @@ function hat(p) {
         <Rect x={23} y={30} width={54} height={11} rx={5} fill="#24577d" {...out} />
       </G>
     );
+    case 'beanieRed': return (
+      <G>
+        <Path d="M26 38 C26 10 74 10 74 38 Z" fill="#c43b2a" {...out} />
+        <Rect x={23} y={30} width={54} height={11} rx={5} fill="#962817" {...out} />
+      </G>
+    );
+    case 'bandana': return (
+      <G>
+        <Path d="M25 38 C24 14 76 14 75 38 Q50 30 25 38 Z" fill="#d6402b" {...out} />
+        {[[38, 24], [52, 20], [64, 27], [44, 32]].map(([x, y]) => <Circle key={x} cx={x} cy={y} r={2.2} fill="#fff" />)}
+        <Path d="M74 34 L86 30 L82 42 Z" fill="#d6402b" {...out} strokeWidth={2} />
+      </G>
+    );
+    case 'veil': return (
+      <G>
+        <Path d="M20 92 C14 60 18 22 50 18 C82 22 86 60 80 92 L70 92 C72 62 70 40 50 38 C30 40 28 62 30 92 Z" fill="#1d1d1d" {...out} />
+        <Path d="M27 40 Q50 30 73 40 L73 46 Q50 36 27 46 Z" fill="#fff" {...out} strokeWidth={2} />
+      </G>
+    );
+    case 'captain': return (
+      <G>
+        <Path d="M22 34 Q24 14 50 12 Q76 14 78 34 Z" fill="#fff" {...out} />
+        <Rect x={24} y={28} width={52} height={8} fill="#1d2433" />
+        <Path d="M42 22 L50 16 L58 22 L50 26 Z" fill="#f4b942" stroke={O} strokeWidth={1.5} />
+        <Path d="M24 36 Q50 46 76 36 L76 40 Q50 50 24 40 Z" fill="#111" {...out} />
+      </G>
+    );
+    case 'chef': return (
+      <G>
+        <Circle cx={36} cy={16} r={12} fill="#fff" {...out} />
+        <Circle cx={64} cy={16} r={12} fill="#fff" {...out} />
+        <Circle cx={50} cy={10} r={13} fill="#fff" {...out} />
+        <Rect x={28} y={16} width={44} height={22} fill="#fff" {...out} />
+        <Path d="M30 30 L70 30" stroke="#dde4ee" strokeWidth={3} {...line} />
+      </G>
+    );
     case 'fedora': return (
       <G>
         <Path d="M30 32 L34 12 Q42 8 50 13 Q58 8 66 12 L70 32 Z" fill="#2b2b2b" {...out} />
@@ -154,6 +206,7 @@ function Person({ p, mood }) {
         ? <Path d="M42 66 Q50 60 58 66" stroke={O} strokeWidth={3} {...line} />
         : <Path d={p.mustache ? 'M44 63 Q50 67 56 63' : 'M42 60 Q50 68 58 60'} stroke={O} strokeWidth={3} {...line} />}
       {p.earrings && <G><Circle cx={27} cy={59} r={3} fill="#f4b942" {...out} strokeWidth={1.5} /><Circle cx={73} cy={59} r={3} fill="#f4b942" {...out} strokeWidth={1.5} /></G>}
+      {p.flower && <G><Circle cx={72} cy={24} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={64} cy={20} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={66} cy={29} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={68} cy={24} r={3} fill="#f4b942" /></G>}
       {p.starfish && <Path d="M70 20 L73 27 L80 27 L74 31 L77 38 L70 34 L63 38 L66 31 L60 27 L67 27 Z" fill="#ff8a5b" {...out} strokeWidth={1.8} />}
       {hat(p)}
     </G>

@@ -24,6 +24,15 @@ export const T = [
   { n: 'Würstel' },
   { n: 'Friarielli' },
   { n: 'Gamberi' },
+  { n: 'Tonno' },
+  { n: 'Carciofi' },
+  { n: 'Prosciutto' },
+  { n: 'Rucola' },
+  { n: 'Pistacchio' },
+  { n: 'Mortadella' },
+  { n: 'Zucchine' },
+  { n: 'Salsiccia' },
+  { n: 'Peperoni' },
 ];
 
 // `mood` sceglie la musica di sottofondo (vedi src/music.js); `face` è il ritratto del cliente (src/avatars.js).
@@ -126,6 +135,97 @@ export const LEVELS = [
     need: { 0: 18, 1: 18, 2: 12, 5: 12 }, moves: 21, flour: 5, dough: 3, coal: 2, make: { fire: 2 },
     hi: 'Fammi vedere cosa hai imparato.',
     win: 'Bravo. Mo sì che sei un pizzaiolo.', lose: 'Eh no. Si ricomincia dalla farina.',
+  },
+  // ---------- secondo giro: nuovi clienti e ingredienti (17-25 in T) ----------
+  {
+    pizza: 'Bufalina', mood: 'napoletana', face: 'carla', who: 'Carla (influencer)', types: [0, 1, 2, 4, 3, 7],
+    need: { 0: 16, 1: 18, 2: 10 }, moves: 22, flour: 4, coal: 2,
+    hi: 'Bella da fotografare, mi raccomando!',
+    win: 'Già 300 like! Sei un mito.', lose: 'Non è instagrammabile. Ciao.',
+  },
+  {
+    pizza: 'Tonno e cipolla', mood: 'mare', face: 'gianni', who: 'Gianni il pescatore', types: [0, 1, 17, 10, 4, 2],
+    need: { 0: 14, 17: 16, 10: 14 }, moves: 24, dough: 2, cook: true,
+    hi: 'Il tonno lo pesco io, la pizza la fai tu.',
+    win: 'Questa vale più di una giornata in barca!', lose: 'Torno a mare, va.',
+  },
+  {
+    pizza: 'Ortolana', mood: 'lenta', face: 'vale', who: 'Vale', types: [0, 9, 23, 25, 10, 2],
+    need: { 9: 12, 23: 14, 25: 14 }, moves: 22, flour: 5, make: { fire: 2 },
+    hi: 'Tutte verdure dell\'orto, niente formaggio!',
+    win: 'Fresca e leggera, perfetta.', lose: 'Mi faccio un\'insalata.',
+  },
+  {
+    pizza: 'Crudo e rucola', mood: 'lenta', face: 'rossi', who: 'Il dottor Rossi', types: [0, 1, 19, 20, 4, 3],
+    need: { 1: 14, 19: 16, 20: 14 }, moves: 20, coal: 3,
+    hi: 'Il crudo va messo dopo la cottura. Lo dico da medico.',
+    win: 'Ottima. Questa la prescrivo.', lose: 'Ho un paziente che mi aspetta.',
+  },
+  {
+    pizza: 'Salsiccia e friarielli', mood: 'napoletana', face: 'tonino', who: 'Tonino', types: [0, 1, 24, 15, 5, 7],
+    need: { 1: 14, 24: 16, 15: 16 }, moves: 23, dough: 2, coal: 2, cook: true,
+    hi: 'Salsiccia e friarielli, la regina dell\'inverno.',
+    win: 'Uagliò, mi hai fatto commuovere.', lose: 'Me la faccio a casa da mia madre.',
+  },
+  {
+    pizza: 'Carciofi', mood: 'lenta', face: 'angela', who: 'Suor Angela', types: [0, 1, 18, 4, 8, 3],
+    need: { 0: 14, 18: 18, 4: 12 }, moves: 22, flour: 6, make: { pala: 1 },
+    hi: 'Con pazienza, figliolo. Con pazienza.',
+    win: 'Che il Signore ti benedica il forno.', lose: 'Pregherò per te.',
+  },
+  {
+    pizza: 'Pistacchio e mortadella', mood: 'americana', face: 'matteo', who: 'Matteo (da Milano)', types: [1, 21, 22, 2, 3, 4],
+    need: { 1: 16, 22: 16, 21: 14 }, moves: 20, coal: 3, dough: 2,
+    hi: 'A Milano la fanno gourmet, vediamo qui.',
+    win: 'Ok, lo ammetto: meglio che a Milano.', lose: 'Ho la call alle tre, devo andare.',
+  },
+  {
+    pizza: 'Calzone', mood: 'napoletana', face: 'toto', who: 'Zio Totò', types: [0, 1, 19, 3, 12, 4],
+    need: { 0: 16, 1: 16, 19: 14, 3: 12 }, moves: 24, dough: 3, cook: true,
+    hi: 'Chiuso bene, che dentro deve restare tutto!',
+    win: 'Ripieno come quello di mamma.', lose: 'Era aperto. Un calzone aperto!',
+  },
+  {
+    pizza: 'Paesana', mood: 'americana', face: 'ettore', who: 'Ettore il camionista', types: [0, 1, 25, 24, 10, 13],
+    need: { 0: 14, 25: 16, 24: 16, 10: 10 }, moves: 20, flour: 4, coal: 3,
+    hi: 'Ho tre ore di guida. Riempimi bene.',
+    win: 'Questa mi porta fino a Bologna.', lose: 'Mi fermo all\'autogrill.',
+  },
+  {
+    pizza: 'Prosciutto e funghi', mood: 'lenta', face: 'anna', who: 'Anna (sposina)', types: [0, 1, 19, 3, 4, 2],
+    need: { 1: 16, 19: 16, 3: 16 }, moves: 23, flour: 5, make: { fire: 3 },
+    hi: 'La prima pizza da sposati, deve essere perfetta!',
+    win: 'La metto nell\'album di nozze!', lose: 'Primo litigio di coppia. Colpa tua.',
+  },
+  {
+    pizza: 'Calabrese', mood: 'piccante', face: 'rocco', who: 'Rocco', types: [0, 1, 24, 5, 25, 10],
+    need: { 0: 16, 24: 14, 5: 18 }, moves: 19, coal: 4,
+    hi: 'Da noi il peperoncino è una religione.',
+    win: 'Finalmente qualcuno che sa cos\'è il piccante!', lose: 'Troppo poco piccante. E troppo lenta.',
+  },
+  {
+    pizza: 'Primavera', mood: 'lenta', face: 'lucia', who: 'Lucia la fiorista', types: [0, 1, 20, 23, 9, 25],
+    need: { 1: 14, 20: 14, 23: 14, 25: 12 }, moves: 22, dough: 3, flour: 4, cook: true,
+    hi: 'Colorata come un mazzo di fiori!',
+    win: 'Sembra un giardino. Che meraviglia.', lose: 'Appassita prima di arrivare.',
+  },
+  {
+    pizza: 'Mare e monti', mood: 'mare', face: 'capitano', who: 'Il capitano', types: [0, 16, 3, 8, 17, 7],
+    need: { 16: 16, 3: 14, 17: 14 }, moves: 18, coal: 3, make: { pala: 1 },
+    hi: 'Mezza mare e mezza monti, come la mia vita.',
+    win: 'Ciurma, questa è da festa!', lose: 'Leviamo l\'ancora. Senza pizza.',
+  },
+  {
+    pizza: 'Pizza della festa', mood: 'napoletana', face: 'maestro', who: 'Il maestro della banda', types: [0, 1, 22, 21, 24, 4],
+    need: { 0: 16, 1: 16, 22: 12, 24: 12 }, moves: 22, dough: 3, coal: 3, flour: 4, cook: true,
+    hi: 'Stasera suoniamo in piazza: pizza per tutta la banda!',
+    win: 'Un applauso al pizzaiolo! Pum pum!', lose: 'La banda suona a stomaco vuoto.',
+  },
+  {
+    pizza: 'Pizza dello Chef', mood: 'piccante', face: 'chef', who: 'Lo Chef stellato', types: [0, 1, 19, 20, 21, 18],
+    need: { 0: 18, 1: 18, 19: 14, 20: 12, 18: 12 }, moves: 19, dough: 3, coal: 3, flour: 5, make: { fire: 2 },
+    hi: 'Ho tre stelle. Vediamo se tu ne meriti una.',
+    win: 'Chapeau. Ti offro un posto nella mia cucina.', lose: 'Non è ancora il tuo momento.',
   },
 ];
 

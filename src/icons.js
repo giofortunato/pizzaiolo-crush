@@ -196,7 +196,105 @@ const shrimp = () => (
   </G>
 );
 
-export const INGREDIENTS = [tomato, mozzarella, basil, mushroom, olives, chili, pineapple, garlic, anchovy, eggplant, onion, bacon, egg, fries, wurstel, friarielli, shrimp];
+// Tonno: una scatoletta aperta con il pesce in etichetta e un trancio rosa sopra.
+const tuna = () => (
+  <G>
+    <Rect x={14} y={44} width={72} height={44} rx={8} fill="#c9d3dc" {...out} />
+    <Rect x={14} y={54} width={72} height={24} fill="#2a6db0" />
+    <Path d="M30 66 C38 58 52 58 60 66 C52 74 38 74 30 66 Z M60 66 L70 59 L68 66 L70 73 Z" fill="#fff4e0" />
+    <Ellipse cx={50} cy={44} rx={36} ry={10} fill="#e9eef2" {...out} />
+    <Path d="M24 44 C26 30 42 24 54 28 C66 24 78 32 76 44 C64 50 36 50 24 44 Z" fill="#e8a08a" {...out} strokeWidth={3} />
+    <Path d="M34 38 Q44 34 52 38 M52 34 Q62 32 68 38" stroke="#c9705e" strokeWidth={3} {...line} />
+  </G>
+);
+// Carciofo: una palla di brattee a scaglie, verdi con la punta viola, e il gambo.
+const bract = (x, y, w, h, fill) => (
+  <G key={x + '-' + y}>
+    <Path d={`M${x - w} ${y} Q${x - w} ${y - h * 0.7} ${x} ${y - h} Q${x + w} ${y - h * 0.7} ${x + w} ${y} Z`} fill={fill} stroke={O} strokeWidth={2.8} strokeLinejoin="round" />
+    <Path d={`M${x - w * 0.35} ${y - h * 0.8} Q${x} ${y - h * 1.02} ${x + w * 0.35} ${y - h * 0.8}`} stroke="#8b4d8f" strokeWidth={3} {...line} />
+  </G>
+);
+const artichoke = () => (
+  <G>
+    <Stroke d="M50 82 L52 97" color="#6f8f3e" w={9} />
+    <Ellipse cx={50} cy={54} rx={34} ry={32} fill="#5d8a3a" {...out} />
+    {[[30, 82, 12, 22], [50, 86, 13, 24], [70, 82, 12, 22]].map(([x, y, w, h]) => bract(x, y, w, h, '#6f9a45'))}
+    {[[24, 64, 11, 22], [41, 68, 11, 24], [59, 68, 11, 24], [76, 64, 11, 22]].map(([x, y, w, h]) => bract(x, y, w, h, '#7fa94f'))}
+    {[[33, 48, 11, 22], [50, 50, 12, 24], [67, 48, 11, 22]].map(([x, y, w, h]) => bract(x, y, w, h, '#90b95e'))}
+    {[[42, 32, 10, 18], [58, 32, 10, 18]].map(([x, y, w, h]) => bract(x, y, w, h, '#a3c870'))}
+  </G>
+);
+// Prosciutto crudo: una fetta ripiegata rosa con il bordo di grasso bianco.
+const prosciutto = () => (
+  <G>
+    <Path d="M10 40 C22 22 40 34 52 24 C64 14 80 20 90 34 L86 70 C74 58 62 70 50 76 C36 84 22 70 12 78 Z" fill="#e2747a" {...out} />
+    <Path d="M14 72 C24 64 36 76 50 70 C62 64 74 54 86 62" stroke="#fff1ea" strokeWidth={9} {...line} />
+    <Path d="M24 44 C32 40 40 46 48 40 M56 32 C64 28 72 32 80 38 M30 58 C40 52 52 58 62 50" stroke="#c4525c" strokeWidth={3} {...line} />
+    <Path d="M52 24 C46 40 50 56 50 76" stroke="#c4525c" strokeWidth={3} {...line} opacity={0.6} />
+  </G>
+);
+// Rucola: foglie lunghe e frastagliate, verde scuro.
+const rucolaLeaf = (rot) => (
+  <G transform={`rotate(${rot} 50 88)`}>
+    <Path d="M50 90 L50 22 C58 24 60 30 56 36 C66 34 68 42 60 46 C70 46 70 56 60 58 C68 60 66 68 56 68 C60 74 56 80 50 82 C44 80 40 74 44 68 C34 68 32 60 40 58 C30 56 30 46 40 46 C32 42 34 34 44 36 C40 30 42 24 50 22" fill="#3f7d32" {...out} strokeWidth={3} />
+    <Path d="M50 88 L50 26" stroke="#9cc96b" strokeWidth={2.5} {...line} />
+  </G>
+);
+const rucola = () => <G>{rucolaLeaf(-28)}{rucolaLeaf(24)}{rucolaLeaf(0)}</G>;
+// Pistacchio: guscio color sabbia socchiuso, da cui spunta il seme verde.
+const pistachioNut = (cx, cy, rot) => (
+  <G transform={`translate(${cx} ${cy}) rotate(${rot})`}>
+    <Path d="M0 -28 C20 -26 24 0 18 16 C12 30 -12 30 -18 16 C-24 0 -20 -26 0 -28 Z" fill="#ead8b4" {...out} />
+    <Path d="M-9 -24 C-2 -14 2 -14 9 -24 C6 -8 4 4 0 10 C-4 4 -6 -8 -9 -24 Z" fill="#86b83a" stroke={O} strokeWidth={2.5} strokeLinejoin="round" />
+    <Path d="M-2 -18 C-4 -10 -3 -2 0 4" stroke="#7a3f7a" strokeWidth={2.5} {...line} />
+    <Path d="M-14 4 C-12 16 -6 22 2 24" stroke="#c9b48c" strokeWidth={3} {...line} />
+  </G>
+);
+const pistachio = () => <G>{pistachioNut(33, 56, -20)}{pistachioNut(67, 50, 16)}</G>;
+// Mortadella: fetta tonda rosa con i cubetti di grasso e i pistacchi.
+const mortadella = () => (
+  <G>
+    <Circle cx={50} cy={52} r={38} fill="#f3a3a8" {...out} />
+    <Circle cx={50} cy={52} r={31} fill="none" stroke="#e48890" strokeWidth={2} />
+    {[[36, 40], [60, 36], [48, 56], [68, 58], [32, 64], [54, 74]].map(([x, y]) => <Rect key={x} x={x - 4} y={y - 3} width={8} height={6} rx={2} fill="#fff5f0" />)}
+    {[[44, 32], [70, 46], [38, 52], [60, 64]].map(([x, y]) => <Circle key={x} cx={x} cy={y} r={2.6} fill="#7fb03a" />)}
+    <Path d="M24 40 A30 30 0 0 1 40 22" stroke="#ffd2d4" strokeWidth={4} {...line} />
+  </G>
+);
+// Zucchina: una intera, verde scuro a strisce, e una rondella chiara davanti.
+const zucchini = () => (
+  <G>
+    <Path d="M18 30 C30 18 70 50 86 70 C90 78 82 84 74 80 C56 68 20 44 16 38 C14 34 15 32 18 30 Z" fill="#2f6b2a" {...out} />
+    <Path d="M24 32 C40 38 62 56 78 72" stroke="#6fa65a" strokeWidth={3} {...line} />
+    <Path d="M14 30 L8 24" stroke="#6f8f3e" strokeWidth={6} {...line} />
+    <Circle cx={34} cy={70} r={20} fill="#3c7a2e" {...out} />
+    <Circle cx={34} cy={70} r={15} fill="#eef3c8" />
+    {[[30, 66], [38, 66], [34, 74], [28, 73], [40, 73]].map(([x, y]) => <Circle key={x + '-' + y} cx={x} cy={y} r={1.6} fill="#c3cf86" />)}
+  </G>
+);
+// Salsiccia: due pezzi legati, rosso scuro con i puntini di grasso (diversa dal würstel liscio).
+const sausage = () => (
+  <G>
+    <Stroke d="M16 66 Q30 44 50 48" color="#a8442e" w={22} />
+    <Stroke d="M52 48 Q72 52 84 30" color="#a8442e" w={22} />
+    <Path d="M48 42 L54 54" stroke={O} strokeWidth={3} {...line} />
+    {[[24, 58], [32, 50], [40, 52], [60, 50], [68, 44], [76, 38], [28, 64]].map(([x, y]) => <Circle key={x + '-' + y} cx={x} cy={y} r={2.2} fill="#f2c2a8" />)}
+    <Path d="M20 56 Q30 44 44 44 M58 44 Q70 44 78 32" stroke="#d07056" strokeWidth={3} {...line} />
+  </G>
+);
+// Peperone giallo: tozzo, a lobi, col picciolo verde (il peperoncino è rosso e sottile).
+const pepper = () => (
+  <G>
+    <Path d="M50 28 C28 22 14 36 18 58 C22 82 36 92 50 86 C64 92 78 82 82 58 C86 36 72 22 50 28 Z" fill="#f4c430" {...out} />
+    <Path d="M50 32 C42 48 42 70 50 86 M34 32 C28 50 30 72 38 88 M66 32 C72 50 70 72 62 88" stroke="#d9a514" strokeWidth={3} {...line} />
+    <Path d="M26 46 Q26 34 36 30" stroke="#fff0a8" strokeWidth={5} {...line} />
+    <Path d="M38 30 Q50 20 62 30 Q56 34 50 32 Q44 34 38 30 Z" fill="#2f8f4e" {...out} strokeWidth={3} />
+    <Stroke d="M50 26 Q50 14 58 8" color="#2f8f4e" w={6} />
+  </G>
+);
+
+export const INGREDIENTS = [tomato, mozzarella, basil, mushroom, olives, chili, pineapple, garlic, anchovy, eggplant, onion, bacon, egg, fries, wurstel, friarielli, shrimp,
+  tuna, artichoke, prosciutto, rucola, pistachio, mortadella, zucchini, sausage, pepper];
 
 // ---------- speciali, ostacoli e attrezzi ----------
 const pizzaTop = (cx, cy, r) => (

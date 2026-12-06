@@ -43,7 +43,7 @@ export function seeded(seed) {
   return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 }
 
-// L'ordine del giorno: uno dei quindici, scelto dalla data. `seed` genera la scacchiera di partenza.
+// L'ordine del giorno: uno degli ordini della mappa, scelto dalla data. `seed` genera la scacchiera di partenza.
 export function dailyLevel(key) {
   const n = dayNumber(key);
   const idx = Math.floor(seeded(n * 7919)() * LEVELS.length);

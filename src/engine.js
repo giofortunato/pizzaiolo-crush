@@ -4,7 +4,7 @@ import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell,
 } from './rules';
-import { emptyProgress, recordWin, recordDaily, dailyLevel, dailyStreak, dayKey, seeded, DAILY_COINS } from './progress';
+import { emptyProgress, recordWin, recordDaily, recordRush, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
 import { sfx, playMusic, stopMusic } from './sound';
 import { haptic } from './haptic';
 import { motion } from './motion';
@@ -562,14 +562,14 @@ export class Game {
       if (this.timeLeft > 0) return;
       this.over = true;
       this.clearHint();
-      const record = this.score > this.progress.rush;
-      this.progress = { ...this.progress, rush: Math.max(this.progress.rush, this.score) };
+      const res = recordRush(this.progress, this.score);
+      this.progress = res.progress;
       this.persist();
       stopMusic();
       haptic('success'); sfx('win');
       this.emit();
       await wait(400);
-      this.modal = { type: 'rush', record };
+      this.modal = { type: 'rush', record: res.record, gained: res.gained };
       this.emit();
     } else if (this.done()) {
       this.over = true;
@@ -581,7 +581,7 @@ export class Game {
       if (this.mode === 'daily') {
         const before = this.progress;
         this.progress = recordDaily(before, this.day);
-        if (this.progress !== before) gained = DAILY_COINS;
+        gained = this.progress.coins - before.coins;
         streak = dailyStreak(this.progress, this.day);
       } else {
         const res = recordWin(this.progress, this.lvlIdx, stars, this.score);

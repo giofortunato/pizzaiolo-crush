@@ -4,7 +4,7 @@ import { LEVELS } from '../src/data.js';
 import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
-  dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily,
+  dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins,
 } from '../src/progress.js';
 
 const current = () => ({ lvlIdx: 6, score: 120, moves: 9, got: { 0: 5, 8: 2 }, nonnoCount: 0, grid: newBoard(LEVELS[6]) });
@@ -70,14 +70,18 @@ test('recordWin: sblocca il prossimo, tiene il meglio, un gettone per stella nuo
   assert.equal(record, false);
   assert.equal(gained, 0);
   assert.equal(p.coins, 5);
-  ({ progress: p, record, gained } = recordWin(p, 0, 3, 800)); // rigiocato meglio
+  ({ progress: p, record, gained } = recordWin(p, 0, 3, 800)); // rigiocato meglio: stella nuova + record
   assert.equal(record, true);
+  assert.equal(gained, 2);
+  ({ progress: p, record, gained } = recordWin(p, 0, 3, 900)); // già 3 stelle, solo record
   assert.equal(gained, 1);
-  ({ progress: p } = recordWin(p, 1, 1, 200));
+  ({ progress: p, record, gained } = recordWin(p, 0, 3, 100)); // niente record
+  assert.equal(gained, 0);
+  ({ progress: p } = recordWin(p, 1, 1, 200)); // primo servizio: solo la stella
   assert.equal(p.unlocked, 2);
-  assert.equal(p.coins, 7);
+  assert.equal(p.coins, 9);
   assert.equal(totalStars(p), 4);
-  assert.equal(totalScore(p), 1000);
+  assert.equal(totalScore(p), 1100);
 });
 
 test('pizza del giorno: stessa per tutti nello stesso giorno, cambia nei giorni', () => {
@@ -111,4 +115,27 @@ test('recordDaily: serie di giorni e gettoni, una volta al giorno', () => {
   assert.equal(p.daily.streak, 1);
   p = recordDaily(p, '2026-12-01');
   assert.equal(recordDaily(p, '2026-12-02').daily.streak, 2); // cambio di mese
+});
+
+test('recordDaily: tre gettoni in più ogni 7 giorni di fila', () => {
+  assert.equal(dailyCoins(1), 2);
+  assert.equal(dailyCoins(7), 5);
+  assert.equal(dailyCoins(14), 5);
+  let p = emptyProgress();
+  for (let d = 1; d <= 7; d++) p = recordDaily(p, `2026-11-0${d}`);
+  assert.equal(p.daily.streak, 7);
+  assert.equal(p.coins, 3 + 6 * 2 + 5);
+});
+
+test('recordRush: un gettone solo se batti il record', () => {
+  let { progress: p, record, gained } = recordRush(emptyProgress(), 1200);
+  assert.equal(record, true);
+  assert.equal(gained, 1);
+  assert.equal(p.rush, 1200);
+  ({ progress: p, record, gained } = recordRush(p, 1200));
+  assert.equal(record, false);
+  assert.equal(gained, 0);
+  assert.equal(p.coins, 4);
+  ({ record } = recordRush(emptyProgress(), 0));
+  assert.equal(record, false);
 });

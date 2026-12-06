@@ -435,6 +435,11 @@ function GameModal({ game, onMap }) {
         <Icon name="timer" size={70} style={styles.bigIcon} />
         <Text style={styles.h2}>Tempo scaduto!</Text>
         <Text style={styles.p}><Text style={styles.strong}>{game.score} punti</Text>{modal.record ? '. Nuovo record!' : `. Record: ${game.progress.rush}.`}</Text>
+        {modal.gained > 0 && (
+          <View style={styles.rewardRow}>
+            <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>
+          </View>
+        )}
         <View style={styles.btns}>
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
@@ -466,7 +471,7 @@ function GameModal({ game, onMap }) {
         )}
         {game.mode === 'level' && game.lvlIdx === 1 && (
           <View style={styles.help}>
-            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>. Sotto la scacchiera li spendi nei bonus.</Help>
+            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>, e anche battere un record. Sotto la scacchiera li spendi nei bonus.</Help>
             <Help icon="knife"><Text style={styles.strong}>Coltello</Text> (1 gettone): toglie un ingrediente.</Help>
             <Help icon="fork"><Text style={styles.strong}>Forchetta</Text> (2 gettoni): infilza una riga intera.</Help>
             <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>

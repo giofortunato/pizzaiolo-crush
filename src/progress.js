@@ -1,7 +1,7 @@
 // Progressi del giocatore, senza dipendenze dal telefono (si prova con `npm test`).
 //   unlocked: quanti ordini hai completato in fila (l'ordine `unlocked` è il prossimo da fare)
 //   stars[i], best[i]: stelle e punteggio migliori dell'ordine i
-//   coins: gettoni per gli attrezzi (uno per ogni stella nuova, due per la pizza del giorno)
+//   coins: gettoni per gli attrezzi (vedi "gettoni" più sotto)
 //   stats: pizze servite, partite iniziate, combo più lunga
 //   rush: record dell'Ora di punta
 //   daily: ultimo giorno in cui hai servito la pizza del giorno, e da quanti giorni di fila
@@ -12,7 +12,13 @@ import { validGrid, plainCell } from './rules.js';
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 const START_COINS = 3;
+// ---------- gettoni ----------
+// Ordine: uno per ogni stella nuova, più uno se rigiochi un ordine già servito e batti il record.
+// Pizza del giorno: due, più tre ogni 7 giorni di fila. Ora di punta: uno per ogni nuovo record.
 export const DAILY_COINS = 2;
+export const STREAK_DAYS = 7;
+export const STREAK_COINS = 3;
+export const RECORD_COINS = 1;
 
 export const emptyProgress = () => ({
   unlocked: 0, stars: {}, best: {}, coins: START_COINS,
@@ -47,9 +53,20 @@ export function dailyStreak(p, key) {
   return gap === 0 || gap === 1 ? p.daily.streak : 0;
 }
 
+// Gettoni per la pizza del giorno servita con una serie di `streak` giorni.
+export const dailyCoins = (streak) => DAILY_COINS + (streak > 0 && streak % STREAK_DAYS === 0 ? STREAK_COINS : 0);
+
 export function recordDaily(p, key) {
   if (dailyDone(p, key)) return p;
-  return { ...p, coins: p.coins + DAILY_COINS, daily: { last: key, streak: dailyStreak(p, key) + 1 } };
+  const streak = dailyStreak(p, key) + 1;
+  return { ...p, coins: p.coins + dailyCoins(streak), daily: { last: key, streak } };
+}
+
+// Ora di punta finita: tiene il record, un gettone se l'hai battuto.
+export function recordRush(p, score) {
+  const record = score > p.rush;
+  const gained = record ? RECORD_COINS : 0;
+  return { record, gained, progress: { ...p, rush: Math.max(p.rush, score), coins: p.coins + gained } };
 }
 
 // ---------- salvataggio ----------
@@ -97,10 +114,12 @@ export function sanitize(data) {
   };
 }
 
-// Ordine servito: tiene il meglio tra prima e adesso, sblocca il successivo, un gettone per ogni stella nuova.
+// Ordine servito: tiene il meglio tra prima e adesso, sblocca il successivo,
+// un gettone per ogni stella nuova e uno se batti il record di un ordine già servito.
 export function recordWin(p, idx, stars, score) {
   const record = score > (p.best[idx] || 0);
-  const gained = Math.max(0, stars - (p.stars[idx] || 0));
+  const replay = (p.best[idx] || 0) > 0;
+  const gained = Math.max(0, stars - (p.stars[idx] || 0)) + (record && replay ? RECORD_COINS : 0);
   return {
     record, gained,
     progress: {

@@ -83,7 +83,7 @@ export const LEVELS = [
     win: 'Con questa arrivo a fine mese!', lose: 'Mi faccio una pasta in bianco.',
   },
   {
-    pizza: 'Napoli', mood: 'napoletana', face: 'ciro', who: 'Don Ciro', types: [0, 1, 8, 4, 2],
+    pizza: 'Napoli', mood: 'americana', face: 'ciro', who: 'Don Ciro', types: [0, 1, 8, 4, 2],
     need: { 0: 14, 1: 12, 8: 14 }, moves: 20, dough: 2, cook: true,
     hi: 'Acciughe. E non fare domande.',
     win: 'Bravo guaglione. Ti faccio sapere.', lose: 'Mi hai deluso. Assai.',
@@ -174,7 +174,7 @@ export const LEVELS = [
     win: 'Che il Signore ti benedica il forno.', lose: 'Pregherò per te.',
   },
   {
-    pizza: 'Pistacchio e mortadella', mood: 'americana', face: 'matteo', who: 'Matteo (da Milano)', types: [1, 21, 22, 2, 3, 4],
+    pizza: 'Pistacchio e mortadella', mood: 'lenta', face: 'matteo', who: 'Matteo (da Milano)', types: [1, 21, 22, 2, 3, 4],
     need: { 1: 16, 22: 16, 21: 14 }, moves: 20, coal: 3, dough: 2,
     hi: 'A Milano la fanno gourmet, vediamo qui.',
     win: 'Ok, lo ammetto: meglio che a Milano.', lose: 'Ho la call alle tre, devo andare.',
@@ -216,13 +216,13 @@ export const LEVELS = [
     win: 'Ciurma, questa è da festa!', lose: 'Leviamo l\'ancora. Senza pizza.',
   },
   {
-    pizza: 'Pizza della festa', mood: 'napoletana', face: 'maestro', who: 'Il maestro della banda', types: [0, 1, 22, 21, 24, 4],
+    pizza: 'Pizza della festa', mood: 'americana', face: 'maestro', who: 'Il maestro della banda', types: [0, 1, 22, 21, 24, 4],
     need: { 0: 16, 1: 16, 22: 12, 24: 12 }, moves: 22, dough: 3, coal: 3, flour: 4, cook: true,
     hi: 'Stasera suoniamo in piazza: pizza per tutta la banda!',
     win: 'Un applauso al pizzaiolo! Pum pum!', lose: 'La banda suona a stomaco vuoto.',
   },
   {
-    pizza: 'Pizza dello Chef', mood: 'piccante', face: 'chef', who: 'Lo Chef stellato', types: [0, 1, 19, 20, 21, 18],
+    pizza: 'Pizza dello Chef', mood: 'mare', face: 'chef', who: 'Lo Chef stellato', types: [0, 1, 19, 20, 21, 18],
     need: { 0: 18, 1: 18, 19: 14, 20: 12, 18: 12 }, moves: 19, dough: 3, coal: 3, flour: 5, make: { fire: 2 },
     hi: 'Ho tre stelle. Vediamo se tu ne meriti una.',
     win: 'Chapeau. Ti offro un posto nella mia cucina.', lose: 'Non è ancora il tuo momento.',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
-import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, DAILY_COINS } from './progress';
+import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins } from './progress';
 import { C, F } from './theme';
 import { CREDITS } from './music';
 import { Icon } from './icons';
@@ -67,7 +67,7 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Pizza del giorno: {daily.pizza}</Text>
             <Text style={styles.specialS}>
-              {dailyOk ? 'Servita! Torna domani.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${DAILY_COINS} gettoni.`}
+              {dailyOk ? 'Servita! Torna domani.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${dailyCoins(streak + 1)} gettoni.`}
               {streak > 0 ? ` Serie: ${streak} ${streak === 1 ? 'giorno' : 'giorni'}.` : ''}
             </Text>
           </View>
@@ -80,7 +80,7 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
           <Icon name={rushOpen ? 'timer' : 'lock'} size={34} />
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Ora di punta</Text>
-            <Text style={styles.specialS}>{rushOpen ? `60 secondi, più punti che puoi. Record: ${p.rush}.` : `Servi ${RUSH_UNLOCK} ordini per aprirla.`}</Text>
+            <Text style={styles.specialS}>{rushOpen ? `60 secondi, più punti che puoi. Record: ${p.rush} (battilo: +1 gettone).` : `Servi ${RUSH_UNLOCK} ordini per aprirla.`}</Text>
           </View>
         </Pressable>
         {Array.from({ length: count }, (_, i) => {

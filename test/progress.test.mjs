@@ -5,6 +5,7 @@ import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
   dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins,
+  TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore,
 } from '../src/progress.js';
 
 const current = () => ({ lvlIdx: 6, score: 120, moves: 9, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, grid: newBoard(LEVELS[6]) });
@@ -30,7 +31,8 @@ test('sanitize: tiene solo stelle e record validi', () => {
 test('sanitize: un salvataggio senza gettoni ne riceve 3 più uno per stella', () => {
   const old = sanitize({ unlocked: 2, stars: { 0: 3, 1: 2 }, best: {} });
   assert.equal(old.coins, 8);
-  assert.deepEqual(old.stats, { served: 0, games: 0, combo: 0 });
+  assert.deepEqual(old.stats, emptyProgress().stats);
+  assert.deepEqual(old.trophies, {});
   assert.deepEqual(old.daily, { last: null, streak: 0 });
   assert.equal(old.rush, 0);
   assert.equal(sanitize({ unlocked: 2, stars: { 0: 3 }, best: {}, coins: 0 }).coins, 0);
@@ -138,4 +140,31 @@ test('recordRush: un gettone solo se batti il record', () => {
   assert.equal(p.coins, 4);
   ({ record } = recordRush(emptyProgress(), 0));
   assert.equal(record, false);
+});
+
+test('traguardi: una volta sola, con i gettoni, e sopravvivono al salvataggio', () => {
+  let p = { ...emptyProgress(), stats: { ...emptyProgress().stats, served: 10, combo: 5 } };
+  let { progress, won } = checkTrophies(p);
+  assert.deepEqual(won.map((t) => t.id).sort(), ['combo5', 'first', 'served10']);
+  assert.equal(progress.coins, 3 + 1 + 2 + 2);
+  ({ won } = checkTrophies(progress));
+  assert.equal(won.length, 0);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify({ ...progress, trophies: { ...progress.trophies, finto: true } }))).trophies, progress.trophies);
+  assert.equal(new Set(TROPHIES.map((t) => t.id)).size, TROPHIES.length);
+});
+
+test('ricettario: i giri successivi contano come la stessa pizza', () => {
+  const n = LEVELS.length;
+  const p = { ...emptyProgress(), stars: { 0: 2, [n]: 3, 1: 1 }, best: { 0: 500, [n]: 900 } };
+  assert.equal(servedRecipes(p), 2);
+  assert.equal(bestStars(p, 0), 3);
+  assert.equal(bestScore(p, 0), 900);
+  assert.equal(bestStars(p, 5), 0);
+});
+
+test('serie più lunga della pizza del giorno', () => {
+  let p = emptyProgress();
+  for (const d of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-05']) p = recordDaily(p, d);
+  assert.equal(p.daily.streak, 1);
+  assert.equal(p.stats.streak, 3);
 });

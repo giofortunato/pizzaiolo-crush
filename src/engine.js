@@ -1,10 +1,11 @@
 import { Animated } from 'react-native';
-import { N, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, levelFor } from './data';
+import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, levelFor } from './data';
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
 } from './rules';
-import { emptyProgress, recordWin, recordDaily, recordRush, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
+import { pizzaSpots } from './spots';
+import { emptyProgress, recordWin, recordDaily, recordRush, checkTrophies, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
 import { sfx, playMusic, stopMusic } from './sound';
 import { haptic } from './haptic';
 import { motion } from './motion';
@@ -54,7 +55,8 @@ export class Game {
   load(saved) {
     if (!saved) return false;
     const { current, ...progress } = saved;
-    this.progress = progress;
+    // Chi aveva già giocato prima dei traguardi riceve subito quelli che si era guadagnato.
+    this.progress = checkTrophies(progress).progress;
     if (!saved.current) return false;
     this.resume(saved.current);
     return true;
@@ -271,56 +273,7 @@ export class Game {
 
   pick() { const ts = this.lvl.types; return ts[Math.floor(Math.random() * ts.length)]; }
 
-  // Posizioni degli ingredienti sulla pizza, in coordinate relative al raggio (0 = centro, 1 = bordo).
-  // spots[k][i] = [x, y, rotazione in gradi, forma]. L'i-esimo pezzo di k appare quando ne hai raccolti i+1.
-  genSpots() {
-    let seed = this.lvlIdx * 97 + 13;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-
-    // "Best candidate": tra alcuni punti a caso sceglie quello più lontano da quelli già messi,
-    // così gli ingredienti si distribuiscono in modo uniforme invece di ammucchiarsi.
-    // Conta anche la distanza dai pezzi dello stesso tipo (pesata di meno), così ogni ingrediente
-    // copre tutta la pizza invece di finire tutto da una parte. Il bordo conta come un vicino,
-    // per non schiacciarli contro il cornicione.
-    const spread = (types, maxR) => {
-      const pts = [];
-      for (const k of types) {
-        let best = null, bestScore = -1;
-        for (let j = 0; j < 24; j++) {
-          const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * maxR;
-          const x = Math.cos(a) * d, y = Math.sin(a) * d;
-          let score = (maxR - d) + 0.07;
-          for (const p of pts) {
-            const dist = Math.hypot(p[0] - x, p[1] - y);
-            score = Math.min(score, p[2] === k ? dist * 0.6 : dist);
-          }
-          if (score > bestScore) { bestScore = score; best = [x, y, k]; }
-        }
-        pts.push(best);
-      }
-      return pts;
-    };
-
-    this.spots = {};
-    const need = this.lvl.need;
-
-    // Ingredienti (non pomodoro né mozzarella), con i tipi alternati nell'ordine in cui compaiono.
-    const slots = [];
-    for (const k in need) {
-      if (+k === 0 || +k === 1) continue;
-      this.spots[k] = [];
-      for (let i = 0; i < need[k]; i++) slots.push({ k, i, p: (i + 0.5) / need[k] });
-    }
-    slots.sort((a, b) => a.p - b.p);
-    spread(slots.map((sl) => sl.k), 0.74).forEach(([x, y], j) => {
-      this.spots[slots[j].k][slots[j].i] = [x, y, (rnd() - 0.5) * 50, 0];
-    });
-
-    // Mozzarella: posizioni a parte, sotto gli altri ingredienti.
-    if (need[1]) {
-      this.spots[1] = spread(Array(need[1]).fill(1), 0.7).map(([x, y]) => [x, y, rnd() * 360, Math.floor(rnd() * 1e6)]);
-    }
-  }
+  genSpots() { this.spots = pizzaSpots(this.lvl, this.lvlIdx); }
 
   // ---------- tessere ----------
   // `src` è una cella delle regole: { t, sp, hp, lock }. La tessera aggiunge posizione e animazioni.
@@ -528,6 +481,10 @@ export class Game {
     for (const t of created) this.bounce(t);
     for (const t of damaged) this.bounce(t);
     countMade(this.made, created);
+    const st = this.progress.stats;
+    const fire = created.filter((x) => x.sp !== 'bomb').length, pala = created.length - fire;
+    const dough = removed.filter(({ x }) => x.t === DOUGH).length, coal = removed.filter(({ x }) => x.t === COAL).length;
+    if (fire || pala || dough || coal) this.stat({ fire: st.fire + fire, pala: st.pala + pala, dough: st.dough + dough, coal: st.coal + coal });
     if (created.length) { haptic('heavy'); sfx('special'); }
     else if (fired) sfx('fire');
 
@@ -586,6 +543,13 @@ export class Game {
 
   stars() { return starsFor(this.moves, this.startMoves); }
 
+  // Traguardi raggiunti con questa partita: gettoni subito, da mostrare nella finestra finale.
+  trophies() {
+    const res = checkTrophies(this.progress);
+    this.progress = res.progress;
+    return res.won;
+  }
+
   async checkEnd() {
     if (this.over) return;
     if (this.mode === 'rush') {
@@ -594,12 +558,13 @@ export class Game {
       this.clearHint();
       const res = recordRush(this.progress, this.score);
       this.progress = res.progress;
+      const trophies = this.trophies();
       this.persist();
       stopMusic();
       haptic('success'); sfx('win');
       this.emit();
       await wait(400);
-      this.modal = { type: 'rush', record: res.record, gained: res.gained };
+      this.modal = { type: 'rush', record: res.record, gained: res.gained, trophies };
       this.emit();
     } else if (this.done()) {
       this.over = true;
@@ -617,20 +582,22 @@ export class Game {
         const res = recordWin(this.progress, this.lvlIdx, stars, this.score);
         this.progress = res.progress; record = res.record; gained = res.gained;
       }
+      const trophies = this.trophies();
       this.persist();
       stopMusic();
       haptic('success'); sfx('win');
       this.emit();
       await wait(400);
-      this.modal = { type: 'win', bonus, stars, record, gained, streak };
+      this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies };
       this.emit();
     } else if (this.moves <= 0) {
       this.over = true;
+      const trophies = this.trophies();
       this.persist();
       stopMusic();
       haptic('error'); sfx('lose');
       await wait(400);
-      this.modal = { type: 'lose' };
+      this.modal = { type: 'lose', trophies };
       this.emit();
     }
   }

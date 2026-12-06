@@ -353,6 +353,25 @@ const orders = () => (
     <Path d="M26 38 L56 38 M26 52 L56 52 M26 66 L46 66" stroke="#d6402b" strokeWidth={6} {...line} />
   </G>
 );
+// Ricettario: un quaderno rosso con una pizza in copertina.
+const book = () => (
+  <G>
+    <Path d="M20 14 L76 14 Q84 14 84 22 L84 90 L28 90 Q20 90 20 82 Z" fill="#b8321f" {...out} />
+    <Path d="M20 80 Q20 74 28 74 L84 74 L84 90 L28 90 Q20 90 20 82 Z" fill={CREAM} {...out} />
+    <Path d="M30 80 L78 80 M30 85 L70 85" stroke="#c9b392" strokeWidth={2.5} {...line} />
+    {pizzaTop(54, 42, 18)}
+  </G>
+);
+// Coppa dei traguardi.
+const trophy = () => (
+  <G>
+    <Path d="M30 16 L70 16 L68 46 Q66 62 50 64 Q34 62 32 46 Z" fill="#f4b942" {...out} />
+    <Path d="M30 24 Q12 24 16 38 Q20 48 33 48 M70 24 Q88 24 84 38 Q80 48 67 48" stroke={O} strokeWidth={5} {...line} />
+    <Path d="M44 64 L56 64 L58 76 L42 76 Z" fill="#c98a17" {...out} />
+    <Path d="M30 76 L70 76 L72 88 L28 88 Z" fill="#8a5a35" {...out} />
+    <Path d="M40 24 Q38 40 46 52" stroke="#fff3c4" strokeWidth={5} {...line} />
+  </G>
+);
 const speaker = <Path d="M14 38 L30 38 L50 20 L50 80 L30 62 L14 62 Z" fill={CREAM} strokeLinejoin="round" />;
 const soundOn = () => (
   <G>{speaker}<Path d="M62 36 Q70 50 62 64 M72 26 Q86 50 72 74" stroke={CREAM} strokeWidth={7} {...line} /></G>
@@ -378,7 +397,7 @@ const vibrate = () => (
 
 export const ICON = {
   pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
-  pause, map, orders, soundOn, soundOff, music, vibrate,
+  pause, map, orders, book, trophy, soundOn, soundOff, music, vibrate,
 };
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });
 

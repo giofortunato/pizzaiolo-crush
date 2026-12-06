@@ -23,7 +23,7 @@ function Toggle({ on, icon, off, label, onPress }) {
 
 // La mappa: impostazioni, pizza del giorno, ora di punta e gli ordini.
 // Quelli serviti mostrano le stelle (si possono rifare per migliorarle), il prossimo è in evidenza, gli altri chiusi.
-export default function LevelMap({ game, onPick, settings, cols = 3 }) {
+export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
   const nodeW = cols === 3 ? '31.5%' : `${(100 - (cols - 1) * 1.6) / cols}%`;
   const p = game.progress;
   const [confirm, setConfirm] = useState(false);
@@ -50,6 +50,10 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
           <Text style={styles.coinsT}>{p.coins}</Text>
           <Text style={styles.coinsL}>gettoni</Text>
         </View>
+        <Pressable onPress={onBook} hitSlop={6} accessibilityRole="button" accessibilityLabel="Ricettario e traguardi" style={styles.bookBtn}>
+          <Icon name="book" size={22} />
+          <Text style={styles.bookT}>Ricettario</Text>
+        </Pressable>
         <View style={styles.toggles}>
           <Toggle on={!settings.muted} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleMute} />
           <Toggle on={settings.music} icon="music" off="music" label="Musica" onPress={settings.toggleMusic} />
@@ -99,7 +103,7 @@ export default function LevelMap({ game, onPick, settings, cols = 3 }) {
               {open && !next && <View style={styles.stars}>{[0, 1, 2].map((s) => <Icon key={s} name={s < stars ? 'star' : 'starEmpty'} size={16} />)}</View>}
               {next && <Text style={styles.play}>{resumable === i ? 'Riprendi' : 'Gioca'}</Text>}
               {open && !next && resumable === i && <Text style={styles.badge}>in corso</Text>}
-              {open && (lvl.dough || lvl.flour) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={15} /> : null}{lvl.flour ? <Icon name="flour" size={15} /> : null}</View> : null}
+              {open && (lvl.dough || lvl.flour || lvl.coal) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={15} /> : null}{lvl.coal ? <Icon name="coal" size={15} /> : null}{lvl.flour ? <Icon name="flour" size={15} /> : null}</View> : null}
             </Pressable>
           );
         })}
@@ -143,6 +147,8 @@ const styles = StyleSheet.create({
   coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17 },
   coinsL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
   toggles: { flexDirection: 'row', gap: 8 },
+  bookBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingLeft: 8, paddingRight: 12, height: 38 },
+  bookT: { color: C.cream, fontFamily: F.bodyBold, fontSize: 14 },
   toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
   toggleOff: { opacity: 0.4 },
 

@@ -78,6 +78,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 |---|---|
 | `App.js` | Avvio, passaggio mappa ↔ partita, schermata di gioco e finestre (inizio, ripresa, vittoria, sconfitta) |
 | `src/Map.js` | Mappa: ordini con stelle e record, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
+| `src/Book.js` | Ricettario: pizze servite (disegnate, con stelle e record) e traguardi |
+| `src/spots.js` | Dove vanno gli ingredienti sulla pizza disegnata (partita e ricettario) |
 | `src/engine.js` | Il gioco in movimento: stato della partita, modalità, attrezzi, animazioni, salvataggio |
 | `src/rules.js` | Regole pure, senza React: file, mosse valide, tessere speciali, ostacoli, gravità |
 | `src/progress.js` | Progressi (stelle, record, gettoni, statistiche, serie giornaliera) e controllo dei salvataggi |
@@ -109,6 +111,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse:
   Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
+- **Ricettario** (dalla mappa): le pizze servite, con cliente, stelle e record. **Traguardi** (13, in `TROPHIES` di
+  `src/progress.js`): ognuno dà gettoni una volta sola, e si vedono a fine partita quando li raggiungi.
 - **Pizza del giorno**: stesso ordine e stessa scacchiera di partenza per tutti; servirla ogni giorno allunga la serie.
 - **Ora di punta** (dopo 3 ordini): 60 secondi, niente ordine, solo punti.
 - Dalla mappa puoi rifare un ordine già servito per migliorare stelle e record.

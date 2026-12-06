@@ -2,7 +2,9 @@
 //   unlocked: quanti ordini hai completato in fila (l'ordine `unlocked` è il prossimo da fare)
 //   stars[i], best[i]: stelle e punteggio migliori dell'ordine i
 //   coins: gettoni per gli attrezzi (vedi "gettoni" più sotto)
-//   stats: pizze servite, partite iniziate, combo più lunga
+//   stats: pizze servite, partite iniziate, combo più lunga, impasti cotti, carboni spenti,
+//          Forni e Pale creati, serie più lunga della pizza del giorno
+//   trophies: traguardi raggiunti (id -> true), vedi TROPHIES
 //   rush: record dell'Ora di punta
 //   daily: ultimo giorno in cui hai servito la pizza del giorno, e da quanti giorni di fila
 //   current: la partita lasciata a metà, o null
@@ -20,9 +22,12 @@ export const STREAK_DAYS = 7;
 export const STREAK_COINS = 3;
 export const RECORD_COINS = 1;
 
+const STATS = ['served', 'games', 'combo', 'dough', 'coal', 'fire', 'pala', 'streak'];
+const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
+
 export const emptyProgress = () => ({
   unlocked: 0, stars: {}, best: {}, coins: START_COINS,
-  stats: { served: 0, games: 0, combo: 0 }, rush: 0, daily: { last: null, streak: 0 },
+  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {},
 });
 
 // ---------- pizza del giorno ----------
@@ -59,7 +64,10 @@ export const dailyCoins = (streak) => DAILY_COINS + (streak > 0 && streak % STRE
 export function recordDaily(p, key) {
   if (dailyDone(p, key)) return p;
   const streak = dailyStreak(p, key) + 1;
-  return { ...p, coins: p.coins + dailyCoins(streak), daily: { last: key, streak } };
+  return {
+    ...p, coins: p.coins + dailyCoins(streak), daily: { last: key, streak },
+    stats: { ...p.stats, streak: Math.max(p.stats.streak || 0, streak) },
+  };
 }
 
 // Ora di punta finita: tiene il record, un gettone se l'hai battuto.
@@ -95,6 +103,12 @@ function cleanCurrent(cur) {
   };
 }
 
+function cleanTrophies(t) {
+  const out = {};
+  if (t && typeof t === 'object') for (const tr of TROPHIES) if (t[tr.id] === true) out[tr.id] = true;
+  return out;
+}
+
 // Ripulisce un salvataggio letto dal disco. Accetta anche i formati più vecchi, a cui mancano dei campi.
 export function sanitize(data) {
   if (!data || typeof data !== 'object') return null;
@@ -109,9 +123,10 @@ export function sanitize(data) {
     best: cleanMap(data.best, isCount),
     // chi aveva già delle stelle prima dei gettoni li riceve tutti insieme
     coins: isCount(data.coins) ? data.coins : START_COINS + sum(stars),
-    stats: { served: isCount(st.served) ? st.served : 0, games: isCount(st.games) ? st.games : 0, combo: isCount(st.combo) ? st.combo : 0 },
+    stats: { ...Object.fromEntries(STATS.map((k) => [k, isCount(st[k]) ? st[k] : 0])) },
     rush: isCount(data.rush) ? data.rush : 0,
     daily: { last, streak: last && isCount(dl.streak) ? dl.streak : 0 },
+    trophies: cleanTrophies(data.trophies),
     current: cleanCurrent(data.current),
   };
 }
@@ -136,3 +151,38 @@ export function recordWin(p, idx, stars, score) {
 
 export const totalStars = (p) => sum(p.stars);
 export const totalScore = (p) => sum(p.best);
+
+// ---------- traguardi ----------
+// Ognuno si raggiunge una volta sola e dà `coins` gettoni. `value(p)` dice a che punto sei, `goal` dove arrivare.
+const maxOver = (o) => Math.max(0, ...Object.values(o));
+// Ricette servite: ordini diversi (contando anche i giri successivi come la stessa pizza).
+export const servedRecipes = (p) => new Set(Object.keys(p.stars).map((k) => +k % LEVELS.length)).size;
+const threeStars = (p) => Object.values(p.stars).filter((s) => s === 3).length;
+
+export const TROPHIES = [
+  { id: 'first', icon: 'pizza', name: 'Prima infornata', desc: 'Servi la tua prima pizza', goal: 1, coins: 1, value: (p) => p.stats.served },
+  { id: 'served10', icon: 'pala', name: 'Mani in pasta', desc: 'Servi 10 pizze', goal: 10, coins: 2, value: (p) => p.stats.served },
+  { id: 'served50', icon: 'pizza', name: 'Pizzaiolo di quartiere', desc: 'Servi 50 pizze', goal: 50, coins: 5, value: (p) => p.stats.served },
+  { id: 'combo5', icon: 'burst', name: 'Reazione a catena', desc: 'Fai una combo da 5', goal: 5, coins: 2, value: (p) => p.stats.combo },
+  { id: 'stars5', icon: 'star', name: 'Tre stelle', desc: 'Prendi 3 stelle in 5 ordini', goal: 5, coins: 2, value: threeStars },
+  { id: 'stars15', icon: 'star', name: 'Maestro pizzaiolo', desc: 'Prendi 3 stelle in 15 ordini', goal: 15, coins: 10, value: threeStars },
+  { id: 'dough30', icon: 'dough', name: 'Forno caldo', desc: 'Cuoci 30 panetti di impasto', goal: 30, coins: 3, value: (p) => p.stats.dough },
+  { id: 'coal30', icon: 'coal', name: 'Spazzacamino', desc: 'Togli 30 pezzi di carbone', goal: 30, coins: 3, value: (p) => p.stats.coal },
+  { id: 'fire50', icon: 'fire', name: 'Fuochista', desc: 'Accendi 50 Forni', goal: 50, coins: 3, value: (p) => p.stats.fire },
+  { id: 'pala20', icon: 'pala', name: 'Pala d\'oro', desc: 'Prepara 20 Pale', goal: 20, coins: 3, value: (p) => p.stats.pala },
+  { id: 'streak7', icon: 'calendar', name: 'Tutti i giorni', desc: 'Servi la pizza del giorno 7 giorni di fila', goal: 7, coins: 3, value: (p) => p.stats.streak },
+  { id: 'rush', icon: 'timer', name: 'Sala piena', desc: 'Fai 2000 punti nell\'Ora di punta', goal: 2000, coins: 3, value: (p) => p.rush },
+  { id: 'book', icon: 'orders', name: 'Ricettario completo', desc: 'Servi tutte le pizze del ricettario', goal: LEVELS.length, coins: 5, value: servedRecipes },
+];
+
+// Segna i traguardi appena raggiunti e ne dà i gettoni. `won` = quelli nuovi, da mostrare.
+export function checkTrophies(p) {
+  const won = TROPHIES.filter((t) => !p.trophies[t.id] && t.value(p) >= t.goal);
+  if (!won.length) return { progress: p, won };
+  const trophies = { ...p.trophies };
+  for (const t of won) trophies[t.id] = true;
+  return { progress: { ...p, trophies, coins: p.coins + won.reduce((n, t) => n + t.coins, 0) }, won };
+}
+
+export const bestStars = (p, i) => maxOver(Object.fromEntries(Object.entries(p.stars).filter(([k]) => +k % LEVELS.length === i)));
+export const bestScore = (p, i) => maxOver(Object.fromEntries(Object.entries(p.best).filter(([k]) => +k % LEVELS.length === i)));

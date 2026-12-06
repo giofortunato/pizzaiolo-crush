@@ -12,6 +12,7 @@ import { C, F } from './src/theme';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
 import LevelMap from './src/Map';
+import Book from './src/Book';
 import Title, { Loading } from './src/Title';
 import { loadProgress, saveProgress } from './src/save';
 import { initSound, setMuted, setMusic, playMusic } from './src/sound';
@@ -163,6 +164,25 @@ function Goal({ icon, name, left }) {
   );
 }
 
+// Traguardi appena raggiunti, nelle finestre di fine partita.
+function Won({ list }) {
+  if (!list || !list.length) return null;
+  return (
+    <View style={styles.wonBox}>
+      {list.map((t, i) => (
+        <Pop key={t.id} delay={900 + i * 250} style={styles.wonRow}>
+          <Icon name={t.icon} size={28} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.wonL}>Traguardo raggiunto</Text>
+            <Text style={styles.wonT}>{t.name}</Text>
+          </View>
+          <Text style={styles.reward}>+{t.coins}</Text><Icon name="coin" size={20} />
+        </Pop>
+      ))}
+    </View>
+  );
+}
+
 // Il cliente fa un saltello quando parla.
 function Face({ face, talking }) {
   const sc = useBump(talking, true, !!talking);
@@ -251,8 +271,10 @@ function Root() {
         </View>
       ) : playing ? (
         <GameScreen game={game} onMap={toMap} muted={muted} onMute={settings.toggleMute} />
+      ) : screen === 'book' ? (
+        <View style={{ flex: 1, width: layout.colW }}><Book game={game} onBack={() => setScreen('map')} cols={layout.mapCols} /></View>
       ) : (
-        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} settings={settings} cols={layout.mapCols} /></View>
+        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} onBook={() => setScreen('book')} settings={settings} cols={layout.mapCols} /></View>
       )}
     </SafeAreaView>
   );
@@ -439,6 +461,7 @@ function GameModal({ game, onMap }) {
             <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>
           </View>
         )}
+        <Won list={modal.trophies} />
         <View style={styles.btns}>
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
@@ -549,6 +572,7 @@ function GameModal({ game, onMap }) {
             {modal.streak > 0 && <View style={styles.rewardItem}><Icon name="calendar" size={20} /><Text style={styles.reward}>Serie: {modal.streak} {modal.streak === 1 ? 'giorno' : 'giorni'}</Text></View>}
           </View>
         )}
+        <Won list={modal.trophies} />
         <View style={styles.btns}>
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
@@ -569,6 +593,7 @@ function GameModal({ game, onMap }) {
             <View key={g.id} style={styles.chip}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>mancano {g.left}</Text></View>
           ))}
         </View>
+        <Won list={modal.trophies} />
         <View style={styles.btns}>
           {game.canAddLogs() && <Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${LOGS.cost} gettoni)`} onPress={() => game.addLogs()} />}
           <Btn label="Riprova" onPress={() => game.retry()} />
@@ -656,6 +681,10 @@ const styles = StyleSheet.create({
   price: { position: 'absolute', right: -7, bottom: -7, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: C.wood, borderRadius: 999, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1.5, borderColor: C.saffron },
   priceOn: { backgroundColor: C.tomato },
   priceT: { color: C.saffron, fontFamily: F.display, fontSize: 12, includeFontPadding: false },
+  wonBox: { alignSelf: 'stretch', gap: 6, marginTop: 8 },
+  wonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.saffron, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: C.saffronDark },
+  wonL: { color: C.wood, fontFamily: F.body, fontSize: 11, opacity: 0.8 },
+  wonT: { color: C.wood, fontFamily: F.display, fontSize: 16 },
   rushBox: { gap: 6, paddingHorizontal: 4 },
   rushT: { color: C.cream, fontFamily: F.body, fontSize: 16 },
   rushN: { color: C.saffron, fontFamily: F.display, fontSize: 20 },

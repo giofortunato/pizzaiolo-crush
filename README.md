@@ -41,11 +41,11 @@ Sulla schermata iniziale e sulla mappa suona la musica del menu; in partita part
 quando inforni e si ferma a pizza finita. È accesa di
 serie e si spegne dall'interruttore con la nota. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
 
-- **napoletana**: Margherita, Marinara, Napoli, Friarielli e provola, Pizza del Nonno
-- **piccante**: Diavola, Ora di punta
-- **lenta**: Funghi e olive, Capricciosa, Parmigiana, Boscaiola, Quattro stagioni
-- **americana** (tarantella): Würstel e patatine, Carbonara
-- **mare**: Frutti di mare
+- **napoletana**: Margherita, Marinara, Napoli, Friarielli e provola, Pizza del Nonno, Bufalina, Salsiccia e friarielli, Calzone, Pizza della festa
+- **piccante**: Diavola, Ora di punta, Calabrese, Pizza dello Chef
+- **lenta**: Funghi e olive, Capricciosa, Parmigiana, Boscaiola, Quattro stagioni, Ortolana, Crudo e rucola, Carciofi, Prosciutto e funghi, Primavera
+- **americana** (tarantella): Würstel e patatine, Carbonara, Pistacchio e mortadella, Paesana
+- **mare**: Frutti di mare, Tonno e cipolla, Mare e monti
 - **hawaiana**: Hawaiana
 
 In `src/music.js` si collega un brano a ogni umore; quelli senza brano usano `napoletana`.

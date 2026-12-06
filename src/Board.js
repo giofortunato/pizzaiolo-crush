@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View, Animated, PanResponder, StyleSheet } from 'react-native';
-import { N, BOMB, DOUGH } from './data';
+import { N, BOMB, DOUGH, COAL } from './data';
 import { Icon } from './icons';
 import { C, F } from './theme';
 import { motion } from './motion';
@@ -11,7 +11,7 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
   const g = cell * 0.03, size = cell - 2 * g; // tessere fitte: più spazio al disegno
   // La Pala si riconosce dal tipo: quando viene usata perde `sp` ma resta a schermo finché sparisce.
   const pala = sp === 'bomb' || t >= BOMB;
-  const dough = t === DOUGH;
+  const dough = t === DOUGH, coal = t === COAL;
   const tx = useMemo(() => Animated.add(Animated.multiply(tile.cv, cell), PAD + g), [tile, cell, g]);
   const ty = useMemo(() => Animated.add(Animated.multiply(tile.rv, cell), PAD + g), [tile, cell, g]);
   const rotate = useMemo(() => tile.rot.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] }), [tile]);
@@ -25,9 +25,10 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
         pala && styles.bomb,
         dough && styles.dough,
         dough && hp < 2 && styles.doughHalf,
+        coal && styles.coal,
       ]}
     >
-      <Icon name={pala ? 'pala' : dough ? 'dough' : t} size={size * 0.86} />
+      <Icon name={pala ? 'pala' : dough ? 'dough' : coal ? 'coal' : t} size={size * 0.86} />
       {lock && <View style={[styles.flour, { borderRadius: size * 0.2 }]} />}
       {sp === 'row' && <View style={[styles.stripe, { left: '10%', right: '10%', bottom: '7%', height: '12%' }]} />}
       {sp === 'col' && <View style={[styles.stripe, { top: '10%', bottom: '10%', right: '7%', width: '12%' }]} />}
@@ -155,6 +156,7 @@ const styles = StyleSheet.create({
   dough: { backgroundColor: '#e8d2a6', borderTopColor: '#f5e6c4', borderBottomColor: '#b89a66' },
   doughHalf: { backgroundColor: '#c99a5b', borderWidth: 2, borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#7a4a22', borderStyle: 'dashed' },
   // Farina sopra un ingrediente: velo bianco con bordo, l'ingrediente si intravede sotto.
+  coal: { backgroundColor: '#5a4a40', borderTopColor: '#7a665a', borderBottomColor: '#2b2320' },
   flour: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.62)', borderWidth: 2, borderColor: '#fff', borderStyle: 'dashed' },
   hand: { position: 'absolute', left: 0, top: 0, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   stripe: { position: 'absolute', backgroundColor: C.tomato, borderRadius: 3, borderWidth: 2, borderColor: C.saffron, borderStyle: 'dashed' },

@@ -7,7 +7,7 @@ import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import Svg, { Defs, RadialGradient, Stop, Rect, Path, Line } from 'react-native-svg';
 import { Game } from './src/engine';
-import { T, TOOLS, LOGS, RUSH_SECONDS } from './src/data';
+import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS } from './src/data';
 import { C, F } from './src/theme';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
@@ -150,14 +150,14 @@ function Moves({ moves, low, label = 'mosse' }) {
   );
 }
 
-function Goal({ t, name, left }) {
+function Goal({ icon, name, left }) {
   const sc = useBump(left, left === 0);
   return (
     <Animated.View
       accessible accessibilityLabel={left ? `${name}: ne mancano ${left}` : `${name}: fatto`}
       style={[styles.goal, !left && styles.goalDone, { transform: [{ scale: sc }] }]}
     >
-      <Icon name={t} size={22} />
+      <Icon name={icon} size={22} />
       {left ? <Text style={styles.goalN}>{left}</Text> : <Icon name="check" size={14} />}
     </Animated.View>
   );
@@ -275,6 +275,7 @@ function GameScreen({ game, onMap, muted, onMute }) {
   const lvl = game.lvl;
   const talk = game.talk;
   const rush = game.mode === 'rush';
+  const goals = game.goals();
   const coins = game.progress.coins;
 
   // Se esci dall'app o cambi scheda del browser, il gioco va in pausa da solo.
@@ -334,11 +335,9 @@ function GameScreen({ game, onMap, muted, onMute }) {
             <>
               {ticketW > 0 && <Perforation width={ticketW - 24} />}
               <View style={styles.goalsRow}>
-                <Text style={styles.boxL}>Ingredienti</Text>
+                <Text style={styles.boxL}>{goals.length > Object.keys(lvl.need).length ? 'Ordine' : 'Ingredienti'}</Text>
                 <View style={styles.goals}>
-                  {Object.keys(lvl.need).map((k) => (
-                    <Goal key={k} t={+k} name={T[k].n} left={Math.max(0, lvl.need[k] - (game.got[k] || 0))} />
-                  ))}
+                  {goals.map((g) => <Goal key={g.id} icon={g.icon} name={g.name} left={g.left} />)}
                 </View>
               </View>
             </>
@@ -456,8 +455,8 @@ function GameModal({ game, onMap }) {
         <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina una ${lvl.pizza}`}</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <View style={styles.list}>
-          {Object.keys(lvl.need).map((k) => (
-            <View key={k} style={styles.chip}><Icon name={+k} size={22} /><Text style={styles.chipN}>{lvl.need[k]}</Text></View>
+          {game.goals().map((g) => (
+            <View key={g.id} style={styles.chip} accessible accessibilityLabel={`${g.name}: ${g.need}`}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>{g.need}</Text></View>
           ))}
         </View>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{lvl.moves} mosse</Text>.</Text>
@@ -477,10 +476,17 @@ function GameModal({ game, onMap }) {
             <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>
           </View>
         )}
-        {(lvl.flour || lvl.dough) ? (
+        {lvl.make ? (
+          <View style={styles.help}>
+            {lvl.make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{lvl.make.fire} Forni</Text>: fai 4 in fila.</Help> : null}
+            {lvl.make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{lvl.make.pala} Pale</Text>: fai 5 in fila, o a L/T.</Help> : null}
+          </View>
+        ) : null}
+        {(lvl.flour || lvl.dough || lvl.coal) ? (
           <View style={styles.help}>
             {lvl.flour ? <Help icon="flour"><Text style={styles.strong}>Infarinati</Text> ({lvl.flour}): non si spostano. Mettili in fila con gli altri per liberarli.</Help> : null}
-            {lvl.dough ? <Help icon="dough"><Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.</Help> : null}
+            {lvl.dough ? <Help icon="dough"><Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.{lvl.cook ? ' Stavolta va cotto tutto!' : ''}</Help> : null}
+            {lvl.coal ? <Help icon="coal"><Text style={styles.strong}>Carbone</Text> ({lvl.coal}): una fila lì accanto lo toglie. Se per {COAL_TURNS} mosse non ne togli, si allarga.</Help> : null}
           </View>
         ) : null}
         <View style={styles.btns}><Btn label="Inforna!" onPress={() => game.begin()} /></View>
@@ -514,10 +520,9 @@ function GameModal({ game, onMap }) {
         <Text style={styles.h2}>Bentornato!</Text>
         <Text style={styles.p}>{lvl.who} aspetta ancora la sua {lvl.pizza}.</Text>
         <View style={styles.list}>
-          {Object.keys(lvl.need).map((k) => {
-            const left = Math.max(0, lvl.need[k] - (game.got[k] || 0));
-            return <View key={k} style={[styles.chip, !left && styles.chipDone]}><Icon name={+k} size={22} />{left ? <Text style={styles.chipN}>{left}</Text> : <Icon name="check" size={14} />}</View>;
-          })}
+          {game.goals().map((g) => (
+            <View key={g.id} style={[styles.chip, !g.left && styles.chipDone]}><Icon name={g.icon} size={22} />{g.left ? <Text style={styles.chipN}>{g.left}</Text> : <Icon name="check" size={14} />}</View>
+          ))}
         </View>
         <Text style={styles.p}>Ti restano <Text style={styles.strong}>{game.moves} mosse</Text>.</Text>
         <View style={styles.btns}><Btn label="Continua" onPress={() => game.begin()} /></View>
@@ -560,8 +565,8 @@ function GameModal({ game, onMap }) {
         <Text style={styles.h2}>{lvl.who} se n’è andato</Text>
         <Text style={styles.quote}>“{lvl.lose}”</Text>
         <View style={styles.list}>
-          {Object.keys(lvl.need).filter((k) => (game.got[k] || 0) < lvl.need[k]).map((k) => (
-            <View key={k} style={styles.chip}><Icon name={+k} size={22} /><Text style={styles.chipN}>mancano {lvl.need[k] - (game.got[k] || 0)}</Text></View>
+          {game.goals().filter((g) => g.left).map((g) => (
+            <View key={g.id} style={styles.chip}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>mancano {g.left}</Text></View>
           ))}
         </View>
         <View style={styles.btns}>

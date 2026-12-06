@@ -7,7 +7,7 @@ import {
   dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins,
 } from '../src/progress.js';
 
-const current = () => ({ lvlIdx: 6, score: 120, moves: 9, got: { 0: 5, 8: 2 }, nonnoCount: 0, grid: newBoard(LEVELS[6]) });
+const current = () => ({ lvlIdx: 6, score: 120, moves: 9, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, grid: newBoard(LEVELS[6]) });
 
 test('sanitize: scarta la spazzatura', () => {
   assert.equal(sanitize(null), null);

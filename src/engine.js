@@ -1,8 +1,8 @@
 import { Animated } from 'react-native';
-import { N, DOUGH, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, levelFor } from './data';
+import { N, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, levelFor } from './data';
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
-  newBoard, reshuffle, comboClear, starsFor, plainCell,
+  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
 } from './rules';
 import { emptyProgress, recordWin, recordDaily, recordRush, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
 import { sfx, playMusic, stopMusic } from './sound';
@@ -36,6 +36,8 @@ export class Game {
     this.score = 0; // punti dell'ordine in corso
     this.moves = this.startMoves = 0;
     this.got = {};
+    this.made = {}; // Forni e Pale creati in questo ordine
+    this.burn = 0;  // mosse di fila senza togliere carbone
     this.spots = {};
     this.tiles = new Map();
     this.grid = [];
@@ -62,6 +64,7 @@ export class Game {
     return {
       mode: this.mode, day: this.day,
       lvlIdx: this.lvlIdx, score: this.score, moves: this.moves, got: { ...this.got }, nonnoCount: this.nonnoCount,
+      made: { ...this.made }, burn: this.burn,
       grid: this.grid.map((row) => row.map(plainCell)),
     };
   }
@@ -145,6 +148,8 @@ export class Game {
     this.moves = this.startMoves;
     this.score = 0;
     this.got = {};
+    this.made = {};
+    this.burn = 0;
     this.nonnoCount = 0;
     this.isNew = true; // conta come partita giocata quando si inforna
     this.modal = { type: 'start' };
@@ -181,6 +186,8 @@ export class Game {
     this.moves = cur.moves;
     this.score = cur.score;
     this.got = { ...cur.got };
+    this.made = { ...cur.made };
+    this.burn = cur.burn || 0;
     this.nonnoCount = cur.nonnoCount || 0;
     this.isNew = false;
     this.modal = { type: 'resume' };
@@ -469,11 +476,30 @@ export class Game {
 
   // Fine di una mossa (o di un attrezzo): rimescola se serve, controlla se è finita, salva.
   async settle() {
+    if (this.mode !== 'rush' && !this.done()) await this.burnCoal();
     if (!this.done() && this.moves > 0 && !findMove(this.grid)) await this.shuffle();
     this.busy = false;
     this.checkEnd();
     if (!this.over) { this.persist(); this.armHint(); }
     this.emit();
+  }
+
+  // Carbone: se per COAL_TURNS mosse non ne togli nessuno, brucia un ingrediente lì accanto.
+  async burnCoal() {
+    const hit = this.coalHit;
+    this.coalHit = false;
+    if (hit || !countOf(this.grid, COAL)) { this.burn = 0; return; }
+    this.burn++;
+    if (this.burn === COAL_TURNS - 1) this.say('Attento: il carbone sta per allargarsi!', null, true);
+    if (this.burn < COAL_TURNS) return;
+    this.burn = 0;
+    const x = spreadCoal(this.grid);
+    if (!x) return;
+    this.say('Il carbone si è allargato! Toglilo con una fila lì accanto.', null, true);
+    this.bounce(x);
+    haptic('error'); sfx('bad');
+    this.emit();
+    await wait(300);
   }
 
   async resolve(swapped) {
@@ -501,6 +527,7 @@ export class Game {
     for (const b of beams) this.fx({ kind: 'beam', ...b });
     for (const t of created) this.bounce(t);
     for (const t of damaged) this.bounce(t);
+    countMade(this.made, created);
     if (created.length) { haptic('heavy'); sfx('special'); }
     else if (fired) sfx('fire');
 
@@ -512,6 +539,7 @@ export class Game {
         this.fx({ kind: 'fly', t: t.t, r, c });
       }
       this.collect(t.t);
+      if (t.t === COAL) this.coalHit = true;
       if (t.t === 6) pine++;
       sr += r; scc += c;
       this.pop(t);
@@ -547,12 +575,14 @@ export class Game {
 
   // ---------- stato ----------
   collect(t) {
-    if (t >= DOUGH) return;
+    if (t >= COAL) return;
     this.got[t] = (this.got[t] || 0) + 1;
     if (this.lvl.need[t] && this.got[t] === this.lvl.need[t]) this.say(`${T[t].n}: perfetto così!`);
   }
 
-  done() { if (this.mode === 'rush') return false; for (const k in this.lvl.need) if ((this.got[k] || 0) < this.lvl.need[k]) return false; return true; }
+  // Obiettivi dell'ordine con quanti ne mancano (vedi goalsOf nelle regole).
+  goals() { return this.mode === 'rush' || !this.lvl ? [] : goalsOf(this.lvl, this.got, this.made, this.grid); }
+  done() { return this.mode !== 'rush' && goalsDone(this.goals()); }
 
   stars() { return starsFor(this.moves, this.startMoves); }
 

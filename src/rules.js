@@ -1,15 +1,17 @@
 // Regole pure del gioco: niente React, niente animazioni, niente suoni.
 // Lavorano su una griglia N×N di celle { t, sp, hp, lock } (o null se vuota),
 // quindi si possono provare con `npm test` e usare in scripts/sim.mjs.
-import { N, BOMB, DOUGH, T } from './data.js';
+import { N, BOMB, DOUGH, COAL, T } from './data.js';
 
 export const keyOf = (r, c) => r * N + c;
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-// Un ingrediente vero (non impasto crudo, non Pala).
-export const isIng = (x) => !!x && x.t < DOUGH;
-// Il giocatore può spostarla? L'impasto crudo e gli ingredienti infarinati no.
-export const canMove = (x) => !!x && x.t !== DOUGH && !x.lock;
+// Un ingrediente vero (non impasto crudo, non carbone, non Pala).
+export const isIng = (x) => !!x && x.t < COAL;
+// Ostacoli che si tolgono colpendoli o facendo file lì accanto: impasto crudo e carbone.
+const isBlock = (x) => !!x && (x.t === DOUGH || x.t === COAL);
+// Il giocatore può spostarla? Impasto crudo, carbone e ingredienti infarinati no.
+export const canMove = (x) => !!x && !isBlock(x) && !x.lock;
 
 export function tAt(grid, r, c) {
   const x = grid[r] && grid[r][c];
@@ -150,7 +152,7 @@ export function commonType(grid, wanted = () => false) {
  * Toglie dalla griglia le celle di `clear` (Set di chiavi), con tutto quello che ne segue:
  * - le speciali colpite scattano a catena (riga, colonna, Pala);
  * - le celle in `create` non spariscono ma diventano speciali;
- * - l'impasto crudo vicino a una fila (o colpito da una speciale) perde un colpo, a zero sparisce.
+ * - impasto crudo e carbone vicini a una fila (o colpiti da una speciale) perdono un colpo, a zero spariscono.
  * Modifica `grid` e `clear`. Restituisce cosa è successo, per animazioni e punteggio.
  */
 export function clearStep(grid, clear, create = new Map(), wanted = () => false) {
@@ -181,15 +183,15 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     created.push(x);
   }
 
-  // impasto crudo: colpito direttamente, oppure accanto a una fila
+  // impasto crudo e carbone: colpiti direttamente, oppure accanto a una fila
   const hits = new Set();
-  for (const k of clear) { const x = grid[Math.floor(k / N)][k % N]; if (x && x.t === DOUGH) hits.add(k); }
+  for (const k of clear) { const x = grid[Math.floor(k / N)][k % N]; if (isBlock(x)) hits.add(k); }
   for (const k of matched) {
     const r = Math.floor(k / N), c = k % N;
-    if (!grid[r][c] || grid[r][c].t === DOUGH) continue;
+    if (!grid[r][c] || isBlock(grid[r][c])) continue;
     for (const [dr, dc] of DIRS) {
       const y = grid[r + dr] && grid[r + dr][c + dc];
-      if (y && y.t === DOUGH) hits.add(keyOf(r + dr, c + dc));
+      if (isBlock(y)) hits.add(keyOf(r + dr, c + dc));
     }
   }
 
@@ -197,7 +199,7 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
   for (const k of clear) {
     if (create.has(k)) continue;
     const r = Math.floor(k / N), c = k % N, x = grid[r][c];
-    if (!x || x.t === DOUGH) continue;
+    if (!x || isBlock(x)) continue;
     removed.push({ x, r, c });
     grid[r][c] = null;
   }
@@ -226,8 +228,8 @@ export function collapse(grid) {
   return { moved, holes };
 }
 
-// Scacchiera iniziale: nessuna fila già fatta, almeno una mossa possibile,
-// più gli ostacoli del livello (`dough` panetti di impasto crudo, `flour` ingredienti infarinati).
+// Scacchiera iniziale: nessuna fila già fatta, almeno una mossa possibile, più gli ostacoli del livello
+// (`dough` panetti di impasto crudo, `coal` pezzi di carbone, `flour` ingredienti infarinati).
 export function newBoard(lvl, rnd = Math.random) {
   const pick = () => lvl.types[Math.floor(rnd() * lvl.types.length)];
   for (;;) {
@@ -246,19 +248,58 @@ export function newBoard(lvl, rnd = Math.random) {
     const cells = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
     for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const s = cells[i]; cells[i] = cells[j]; cells[j] = s; }
-    let dough = lvl.dough || 0, flour = lvl.flour || 0;
+    let dough = lvl.dough || 0, coal = lvl.coal || 0, flour = lvl.flour || 0;
     for (const [r, c] of cells) {
       if (dough > 0 && r >= 3) { g[r][c].t = DOUGH; g[r][c].hp = 2; dough--; }
+      else if (coal > 0 && r >= 2) { g[r][c].t = COAL; g[r][c].hp = 1; coal--; }
       else if (flour > 0) { g[r][c].lock = true; flour--; }
     }
     if (findMove(g)) return g;
   }
 }
 
+// Il carbone brucia un ingrediente normale lì accanto (a caso), che diventa carbone. Restituisce la cella, o null.
+export function spreadCoal(grid, rnd = Math.random) {
+  const options = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (!grid[r][c] || grid[r][c].t !== COAL) continue;
+    for (const [dr, dc] of DIRS) {
+      const y = grid[r + dr] && grid[r + dr][c + dc];
+      if (isIng(y) && !y.sp && !y.lock) options.push(y);
+    }
+  }
+  if (!options.length) return null;
+  const x = options[Math.floor(rnd() * options.length)];
+  x.t = COAL; x.hp = 1;
+  return x;
+}
+
+export const countOf = (grid, t) => grid.reduce((n, row) => n + row.filter((x) => x && x.t === t).length, 0);
+
+// Speciali appena create da file (non da scambi): quanti Forni e quante Pale.
+export function countMade(made, created) {
+  for (const x of created) { const k = x.sp === 'bomb' ? 'pala' : 'fire'; made[k] = (made[k] || 0) + 1; }
+  return made;
+}
+
+// Obiettivi dell'ordine: ingredienti, impasto da cuocere, Forni e Pale da accendere.
+// Ognuno ha `icon` (nome o numero per <Icon>), `need` e `left` (quanti ne mancano).
+export function goalsOf(lvl, got, made, grid) {
+  const out = Object.keys(lvl.need).map((k) => ({
+    id: 'i' + k, icon: +k, name: T[k].n, need: lvl.need[k], left: Math.max(0, lvl.need[k] - (got[k] || 0)),
+  }));
+  if (lvl.cook) out.push({ id: 'cook', icon: 'dough', name: 'Impasto da cuocere', need: lvl.dough || 0, left: countOf(grid, DOUGH) });
+  if (lvl.make && lvl.make.fire) out.push({ id: 'fire', icon: 'fire', name: 'Forni da accendere', need: lvl.make.fire, left: Math.max(0, lvl.make.fire - (made.fire || 0)) });
+  if (lvl.make && lvl.make.pala) out.push({ id: 'pala', icon: 'pala', name: 'Pale da preparare', need: lvl.make.pala, left: Math.max(0, lvl.make.pala - (made.pala || 0)) });
+  return out;
+}
+
+export const goalsDone = (goals) => goals.every((g) => !g.left);
+
 // Rimescola gli ingredienti normali finché c'è una mossa e nessuna fila già fatta.
 export function reshuffle(grid, pick) {
   for (let i = 0; i < 100; i++) {
-    for (const row of grid) for (const x of row) if (x && !x.sp && x.t !== DOUGH) x.t = pick();
+    for (const row of grid) for (const x of row) if (isIng(x) && !x.sp) x.t = pick();
     if (!findMatches(grid).length && findMove(grid)) return true;
   }
   return false;
@@ -276,7 +317,8 @@ export function validGrid(grid) {
     if (!Array.isArray(row) || row.length !== N) return false;
     for (const x of row) {
       if (!x || !Number.isInteger(x.t)) return false;
-      if (!(x.t >= 0 && x.t < T.length) && x.t !== DOUGH && x.t !== BOMB) return false;
+      if (!(x.t >= 0 && x.t < T.length) && x.t !== DOUGH && x.t !== COAL && x.t !== BOMB) return false;
+      if (x.t === COAL && x.hp !== 1) return false;
       if (x.sp != null && !['row', 'col', 'bomb'].includes(x.sp)) return false;
       if (x.t === DOUGH && !(x.hp >= 1 && x.hp <= 2)) return false;
       if ((x.t === BOMB) !== (x.sp === 'bomb')) return false;

@@ -101,6 +101,10 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - Completi l'ordine prima di finire le mosse e le mosse avanzate diventano punti bonus e stelle (da 1 a 3).
 - **Ingredienti infarinati** (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
 - **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno) per cuocerlo.
+- **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno) lo toglie.
+  Se per 3 mosse non ne togli nessuno, brucia un ingrediente vicino e si allarga.
+- **Obiettivi in più**: alcuni clienti vogliono anche che **cuoci tutto l'impasto** (Napoli, Boscaiola, Friarielli)
+  o vedere **Forni o Pale accesi** (Würstel e patatine, Frutti di mare, Pizza del Nonno). Si leggono sulla comanda.
 - **Due speciali insieme**: Forno + Forno fa una croce, Pala + Forno trasforma in Forni tutti gli ingredienti di quel tipo.
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse:
@@ -124,4 +128,5 @@ finché la percentuale "a caso" scende piano piano da un ordine al successivo.
 
 - Classifica della pizza del giorno per città (serve un backend)
 - Ostacolo fisso sulla scacchiera ("cella bruciata"): richiede una gravità diversa
+- Altri obiettivi (cliente allergico, punteggio minimo)
 - Build per gli store con EAS Build

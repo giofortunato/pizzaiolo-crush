@@ -3,24 +3,30 @@
 //   "a caso"  = sceglie una mossa valida qualsiasi (un giocatore distratto)
 //   "attento" = sceglie la mossa che raccoglie più ingredienti richiesti (guarda una mossa avanti)
 import { pathToFileURL } from 'node:url';
-import { LEVELS } from '../src/data.js';
+import { LEVELS, COAL, COAL_TURNS } from '../src/data.js';
 import {
   keyOf, findMatches, findMoves, swapCells, planSpecials, clearStep, collapse,
-  newBoard, reshuffle, comboClear, starsFor, plainCell,
+  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
 } from '../src/rules.js';
 
 const games = +process.argv[2] || 300;
 let seed = 12345;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-// Esegue una mossa su `grid` aggiornando `got`. Restituisce quanti ingredienti ancora richiesti ha raccolto.
-function play(grid, lvl, got, [[r1, c1], [r2, c2]]) {
+// Esegue una mossa su `grid` aggiornando `got` e `st` ({ made, burn }), come fa l'app.
+// Restituisce quanto è stata utile: ingredienti richiesti, ostacoli tolti, speciali richieste.
+function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
   const pick = () => lvl.types[Math.floor(rnd() * lvl.types.length)];
   const wanted = (t) => !!lvl.need[t] && (got[t] || 0) < lvl.need[t];
   let useful = 0;
   const step = (clear, create) => {
-    for (const { x } of clearStep(grid, clear, create, wanted).removed) {
-      if (x.t >= 90) continue;
+    const res = clearStep(grid, clear, create, wanted);
+    for (const x of res.created) if (lvl.make && lvl.make[x.sp === 'bomb' ? 'pala' : 'fire']) useful += 2;
+    countMade(st.made, res.created);
+    if (lvl.cook) useful += 2 * res.damaged.length; // un colpo all'impasto è già mezzo lavoro
+    for (const { x } of res.removed) {
+      if (x.t === COAL) { st.hit = true; useful += 2; }
+      if (x.t >= 90) { if (lvl.cook) useful += 2; continue; }
       if (wanted(x.t)) useful++;
       got[x.t] = (got[x.t] || 0) + 1;
     }
@@ -40,16 +46,23 @@ function play(grid, lvl, got, [[r1, c1], [r2, c2]]) {
     step(clear, planSpecials(groups, (r, c) => !!sw && sw.includes(grid[r][c])));
     swapped = null;
   }
+  if (!done(lvl, got, st, grid)) {
+    if (st.hit || !countOf(grid, COAL)) st.burn = 0;
+    else if (++st.burn >= COAL_TURNS) { st.burn = 0; spreadCoal(grid, rnd); }
+  }
+  st.hit = false;
   if (!findMoves(grid, true).length) reshuffle(grid, pick);
   return useful;
 }
 
-const done = (lvl, got) => Object.keys(lvl.need).every((k) => (got[k] || 0) >= lvl.need[k]);
+const done = (lvl, got, st, grid) => goalsDone(goalsOf(lvl, got, st.made, grid));
+const copy = (st) => ({ made: { ...st.made }, burn: st.burn, hit: false });
 
-export function game(lvl, smart) {
-  const grid = newBoard(lvl, rnd), got = {};
+// `onEnd` (facoltativo) riceve gli obiettivi a fine partita: serve per capire cosa manca quando si perde.
+export function game(lvl, smart, onEnd) {
+  const grid = newBoard(lvl, rnd), got = {}, st = { made: {}, burn: 0, hit: false };
   let moves = lvl.moves;
-  while (moves > 0 && !done(lvl, got)) {
+  while (moves > 0 && !done(lvl, got, st, grid)) {
     const options = findMoves(grid);
     if (!options.length) break;
     let move = options[Math.floor(rnd() * options.length)];
@@ -58,15 +71,16 @@ export function game(lvl, smart) {
       const keep = seed;
       for (const m of options) {
         seed = keep; // stessa "fortuna" per ogni prova, poi si rigioca davvero
-        const u = play(grid.map((row) => row.map(plainCell)), lvl, { ...got }, m);
+        const u = play(grid.map((row) => row.map(plainCell)), lvl, { ...got }, copy(st), m);
         if (u > best) { best = u; move = m; }
       }
       seed = keep;
     }
-    play(grid, lvl, got, move);
+    play(grid, lvl, got, st, move);
     moves--;
   }
-  return done(lvl, got) ? starsFor(moves, lvl.moves) : 0;
+  if (onEnd) onEnd(goalsOf(lvl, got, st.made, grid));
+  return done(lvl, got, st, grid) ? starsFor(moves, lvl.moves) : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

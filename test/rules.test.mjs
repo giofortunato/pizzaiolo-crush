@@ -1,17 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { N, BOMB, DOUGH, LEVELS, T, levelFor } from '../src/data.js';
+import { N, BOMB, DOUGH, COAL, LEVELS, T, levelFor } from '../src/data.js';
 import {
   keyOf, findMatches, findMove, findMoves, planSpecials, clearStep, collapse,
   newBoard, reshuffle, starsFor, validGrid, commonType, canMove, comboClear, swapCells,
+  spreadCoal, goalsOf, goalsDone, countMade,
 } from '../src/rules.js';
 
-// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, P = Pala,
+// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala,
 // lettere minuscole a-e = ingredienti 0-4 infarinati, '.' = riempitivo che non fa mai fila.
 function board(rows) {
   let filler = 0;
   return rows.map((row, r) => [...row.padEnd(N, '.')].map((ch, c) => {
     if (ch === 'D') return { t: DOUGH, sp: null, hp: 2, lock: false };
+    if (ch === 'K') return { t: COAL, sp: null, hp: 1, lock: false };
     if (ch === 'P') return { t: BOMB, sp: 'bomb', hp: 0, lock: false };
     if (ch >= 'a' && ch <= 'e') return { t: ch.charCodeAt(0) - 97, sp: null, hp: 0, lock: true };
     if (ch === '.') return { t: 10 + ((r * 2 + c + Math.floor(c / 2) + filler) % 5), sp: null, hp: 0, lock: false };
@@ -222,8 +224,9 @@ test('newBoard: niente file pronte, almeno una mossa, ostacoli giusti', () => {
       assert.ok(validGrid(g));
       const flat = g.flat();
       assert.equal(flat.filter((x) => x.t === DOUGH).length, lvl.dough || 0);
+      assert.equal(flat.filter((x) => x.t === COAL).length, lvl.coal || 0);
       assert.equal(flat.filter((x) => x.lock).length, lvl.flour || 0);
-      assert.ok(flat.every((x) => x.t === DOUGH || lvl.types.includes(x.t)));
+      assert.ok(flat.every((x) => x.t === DOUGH || x.t === COAL || lvl.types.includes(x.t)));
       assert.ok(g.slice(0, 3).flat().every((x) => x.t !== DOUGH));
     }
   }
@@ -281,4 +284,38 @@ test('levelFor: dal secondo giro crescono richieste, mosse e ostacoli', () => {
   assert.equal(b.moves, a.moves + 2);
   assert.equal(b.flour, 1);
   assert.equal(b.dough, 1);
+});
+
+test('carbone: non si sposta, non fa fila, una fila accanto lo toglie', () => {
+  const g = board(rows({ 0: '000K' }));
+  assert.equal(canMove(g[0][3]), false);
+  const clear = new Set([keyOf(0, 0), keyOf(0, 1), keyOf(0, 2)]);
+  const { removed } = clearStep(g, clear);
+  assert.equal(removed.length, 4);
+  assert.equal(g[0][3], null);
+  assert.equal(findMatches(board(rows({ 0: 'KKK' }))).length, 0);
+});
+
+test('spreadCoal: brucia un ingrediente normale lì accanto, non speciali né infarinati', () => {
+  const g = board(rows({ 0: 'Ka', 1: '2' }));
+  g[1][0].sp = 'row';
+  assert.equal(spreadCoal(g, rng(1)), null); // vicini: infarinato e Forno
+  g[1][0].sp = null;
+  const x = spreadCoal(g, rng(1));
+  assert.equal(x, g[1][0]);
+  assert.equal(x.t, COAL);
+  assert.ok(validGrid(g));
+});
+
+test('goalsOf: ingredienti, impasto da cuocere, Forni e Pale', () => {
+  const lvl = { need: { 0: 3 }, dough: 2, cook: true, make: { fire: 2, pala: 1 } };
+  const g = board(rows({ 5: 'D', 6: 'D' }));
+  let goals = goalsOf(lvl, { 0: 3 }, {}, g);
+  assert.deepEqual(goals.map((x) => [x.id, x.left]), [['i0', 0], ['cook', 2], ['fire', 2], ['pala', 1]]);
+  const made = countMade({}, [{ sp: 'row' }, { sp: 'col' }, { sp: 'bomb' }]);
+  assert.deepEqual(made, { fire: 2, pala: 1 });
+  g[5][0] = g[6][0] = board(EMPTY)[0][0];
+  goals = goalsOf(lvl, { 0: 3 }, made, g);
+  assert.equal(goalsDone(goals), true);
+  assert.equal(goalsDone(goalsOf({ need: { 0: 3 } }, { 0: 2 }, {}, g)), false);
 });

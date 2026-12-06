@@ -226,6 +226,16 @@ const dough = () => (
     <Circle cx={70} cy={54} r={2} fill="#fff" />
   </G>
 );
+// Carbone: un pezzo nero lucido, con brace arancione nelle crepe.
+const coal = () => (
+  <G>
+    <Path d="M14 62 L24 34 L46 22 L72 28 L88 50 L82 74 L56 86 L28 80 Z" fill="#2b2522" {...out} />
+    <Path d="M24 34 L46 22 L72 28 L60 40 L36 42 Z" fill="#4a423d" />
+    <Path d="M36 42 L44 60 L30 72 M60 40 L58 62 L72 70 M44 60 L58 62" stroke="#ff7a1a" strokeWidth={4} {...line} />
+    <Circle cx={51} cy={61} r={4} fill="#ffb347" />
+    <Path d="M30 30 L40 26" stroke="#8a807a" strokeWidth={3} {...line} />
+  </G>
+);
 const knife = () => (
   <G>
     <Path d="M30 70 L76 22 Q88 12 90 24 Q84 46 44 82 Z" fill="#dfe4ea" {...out} />
@@ -367,7 +377,7 @@ const vibrate = () => (
 );
 
 export const ICON = {
-  pizza, pala, dough, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
+  pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
   pause, map, orders, soundOn, soundOff, music, vibrate,
 };
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });

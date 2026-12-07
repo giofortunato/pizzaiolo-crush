@@ -322,9 +322,22 @@ export function validGrid(grid) {
       if (x.sp != null && !['row', 'col', 'bomb'].includes(x.sp)) return false;
       if (x.t === DOUGH && !(x.hp >= 1 && x.hp <= 2)) return false;
       if ((x.t === BOMB) !== (x.sp === 'bomb')) return false;
+      if (x.bell != null && (x.bell !== true || !(x.t >= 0 && x.t < T.length))) return false;
     }
   }
   return true;
 }
 
-export const plainCell = (x) => ({ t: x.t, sp: x.sp || null, hp: x.hp || 0, lock: !!x.lock });
+// `bell` (campanello di un mini gioco) c'è solo quando è vero, così le celle normali restano come prima.
+export const plainCell = (x) => ({ t: x.t, sp: x.sp || null, hp: x.hp || 0, lock: !!x.lock, ...(x.bell ? { bell: true } : {}) });
+
+// Campanello: mette `bell` su un ingrediente normale a caso (non speciale, non infarinato). Restituisce la cella, o null.
+export const countBells = (grid) => grid.reduce((n, row) => n + row.filter((x) => x && x.bell).length, 0);
+export function placeBell(grid, rnd = Math.random) {
+  const options = [];
+  for (const row of grid) for (const x of row) if (isIng(x) && !x.sp && !x.lock && !x.bell) options.push(x);
+  if (!options.length) return null;
+  const x = options[Math.floor(rnd() * options.length)];
+  x.bell = true;
+  return x;
+}

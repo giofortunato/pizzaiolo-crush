@@ -5,7 +5,7 @@ import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
   dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins,
-  TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore,
+  TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini,
 } from '../src/progress.js';
 
 const current = () => ({ lvlIdx: 6, score: 120, moves: 9, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, grid: newBoard(LEVELS[6]) });
@@ -167,4 +167,17 @@ test('serie più lunga della pizza del giorno', () => {
   for (const d of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-05']) p = recordDaily(p, d);
   assert.equal(p.daily.streak, 1);
   assert.equal(p.stats.streak, 3);
+});
+
+test('mini giochi: record e un gettone per stella, e sopravvivono al salvataggio', () => {
+  let { progress: p, record, gained } = recordMini(emptyProgress(), 'oven', 9, 3);
+  assert.equal(record, true);
+  assert.equal(gained, 3);
+  assert.equal(p.coins, 6);
+  ({ progress: p, record, gained } = recordMini(p, 'oven', 7, 2));
+  assert.equal(record, false);
+  assert.equal(gained, 2);
+  assert.deepEqual(p.mini.best, { ...emptyProgress().mini.best, oven: 9 });
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(p))).mini, p.mini);
+  assert.deepEqual(sanitize({ unlocked: 1, mini: { best: { oven: 999, memo: 'x' }, day: '2026-12-06', coins: 2 } }).mini, emptyProgress().mini);
 });

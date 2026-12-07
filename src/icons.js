@@ -378,6 +378,16 @@ const star = () => (
   </G>
 );
 const starEmpty = () => <Path d={STAR} fill="rgba(59,36,23,.12)" stroke="#b89f7e" strokeWidth={SW} strokeLinejoin="round" />;
+// Campanello da banco (quello che si suona quando la pizza è pronta): mini gioco durante la partita.
+const bell = () => (
+  <G>
+    <Rect x={12} y={76} width={76} height={12} rx={5} fill="#8a5a35" {...out} />
+    <Path d="M18 76 Q18 34 50 32 Q82 34 82 76 Z" fill="#f4b942" {...out} />
+    <Path d="M30 64 Q30 46 46 42" stroke="#ffe39a" strokeWidth={6} {...line} />
+    <Rect x={44} y={18} width={12} height={14} rx={4} fill="#c98a17" {...out} />
+    <Circle cx={50} cy={14} r={7} fill="#c98a17" {...out} />
+  </G>
+);
 const check = () => <Path d="M20 54 L40 74 L82 28" stroke={CREAM} strokeWidth={13} {...line} />;
 const lock = () => (
   <G>
@@ -494,7 +504,7 @@ const vibrate = () => (
 );
 
 export const ICON = {
-  pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, lock, fire, flour, burst, hand, calendar, timer,
+  pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, bell, lock, fire, flour, burst, hand, calendar, timer,
   pause, map, orders, book, trophy, soundOn, soundOff, music, vibrate,
 };
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });

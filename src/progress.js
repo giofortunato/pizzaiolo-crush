@@ -6,10 +6,12 @@
 //          Forni e Pale creati, serie più lunga della pizza del giorno
 //   trophies: traguardi raggiunti (id -> true), vedi TROPHIES
 //   rush: record dell'Ora di punta
+//   mini: record dei mini giochi bonus
 //   daily: ultimo giorno in cui hai servito la pizza del giorno, e da quanti giorni di fila
 //   current: la partita lasciata a metà, o null
 import { LEVELS, levelFor } from './data.js';
 import { validGrid, plainCell } from './rules.js';
+import { MINIS } from './minigames.js';
 
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -21,14 +23,16 @@ export const DAILY_COINS = 2;
 export const STREAK_DAYS = 7;
 export const STREAK_COINS = 3;
 export const RECORD_COINS = 1;
+// Mini giochi bonus: un gettone per stella.
 
 const STATS = ['served', 'games', 'combo', 'dough', 'coal', 'fire', 'pala', 'streak'];
 const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
 export const emptyProgress = () => ({
   unlocked: 0, stars: {}, best: {}, coins: START_COINS,
-  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {},
+  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {}, mini: emptyMini(),
 });
+const emptyMini = () => ({ best: Object.fromEntries(Object.keys(MINIS).map((k) => [k, 0])) });
 
 // ---------- pizza del giorno ----------
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,6 +81,13 @@ export function recordRush(p, score) {
   return { record, gained, progress: { ...p, rush: Math.max(p.rush, score), coins: p.coins + gained } };
 }
 
+// Mini gioco finito con `stars` stelle e `points` punti: record e un gettone per stella.
+export function recordMini(p, kind, points, stars) {
+  const record = points > p.mini.best[kind];
+  const mini = { best: { ...p.mini.best, [kind]: Math.max(p.mini.best[kind], points) } };
+  return { record, gained: stars, progress: { ...p, coins: p.coins + stars, mini } };
+}
+
 // ---------- salvataggio ----------
 function cleanMap(obj, ok) {
   const out = {};
@@ -109,6 +120,13 @@ function cleanTrophies(t) {
   return out;
 }
 
+function cleanMini(m) {
+  const out = emptyMini();
+  if (!m || typeof m !== 'object') return out;
+  for (const k in out.best) if (m.best && isCount(m.best[k]) && m.best[k] <= MINIS[k].max) out.best[k] = m.best[k];
+  return out;
+}
+
 // Ripulisce un salvataggio letto dal disco. Accetta anche i formati più vecchi, a cui mancano dei campi.
 export function sanitize(data) {
   if (!data || typeof data !== 'object') return null;
@@ -127,6 +145,7 @@ export function sanitize(data) {
     rush: isCount(data.rush) ? data.rush : 0,
     daily: { last, streak: last && isCount(dl.streak) ? dl.streak : 0 },
     trophies: cleanTrophies(data.trophies),
+    mini: cleanMini(data.mini),
     current: cleanCurrent(data.current),
   };
 }

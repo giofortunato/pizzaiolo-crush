@@ -10,11 +10,13 @@ export const TRACKS = {
   hawaiana: require('../assets/sounds/music/hawaiana.m4a'),     // Atlas • Hawaii, Vadim_Makes_Sound (Pixabay): solo la Hawaiana
   americana: require('../assets/sounds/music/americana.m4a'),   // Italian Tarantella, Art_Roseman (Pixabay)
   lenta: require('../assets/sounds/music/lenta.m4a'),           // Notte Stellata - Italian Accordion Music, BFCMUSIC (Pixabay)
-  mare: require('../assets/sounds/music/mare.m4a'),             // Atlas • Italy, Vadim_Makes_Sound (Pixabay): solo Frutti di mare
+  mare: require('../assets/sounds/music/mare.m4a'),             // Atlas • Italy, Vadim_Makes_Sound (Pixabay)
+  jazz: require('../assets/sounds/music/jazz.m4a'),             // Funny Jazz Cooking Show, Art_Roseman (Pixabay)
   menu: require('../assets/sounds/music/menu.m4a'),             // Italian Pizza, Art_Roseman (Pixabay): schermata iniziale e mappa
+  mini: require('../assets/sounds/music/mini.m4a'),             // Chase Me, geoffharvey (Pixabay): mini giochi e campanello
 };
 export const DEFAULT_TRACK = 'napoletana';
 // Volume della musica rispetto agli effetti (0-1). I brani sono già masterizzati: 0.35 li tiene sotto ai pop.
 export const MUSIC_VOLUME = 0.35;
 
-export const CREDITS = 'Musica: Sascha Ende (ende.app, CC BY 4.0) · Art_Roseman, BFCMUSIC, Vadim_Makes_Sound (Pixabay)';
+export const CREDITS = 'Musica: Sascha Ende (ende.app, CC BY 4.0) · Art_Roseman, BFCMUSIC, Vadim_Makes_Sound, geoffharvey (Pixabay)';

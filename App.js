@@ -13,9 +13,11 @@ import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
 import LevelMap from './src/Map';
 import Book from './src/Book';
+import MiniGame, { QuickMini } from './src/MiniGame';
+import { MINIS } from './src/minigames';
 import Title, { Loading } from './src/Title';
 import { loadProgress, saveProgress } from './src/save';
-import { initSound, setMuted, setMusic, playMusic } from './src/sound';
+import { initSound, setMuted, setMusic, playMusic, stopMusic } from './src/sound';
 import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
@@ -209,6 +211,7 @@ function Root() {
   const [game] = useState(() => new Game(() => rerender(), saveProgress));
   const [ready, setReady] = useState(false);
   const [screen, setScreen] = useState('title');
+  const [mini, setMini] = useState(null); // mini gioco bonus aperto (il suo tipo)
   const [muted, setMutedState] = useState(false);
   const [music, setMusicState] = useState(true);
   const [haptics, setHapticsState] = useState(true);
@@ -234,7 +237,7 @@ function Root() {
 
   // Musica del menu su schermata iniziale e mappa; in partita la sceglie l'ordine (al momento di infornare).
   useEffect(() => {
-    if (ready && screen !== 'game') playMusic('menu');
+    if (ready && screen !== 'game') playMusic(screen === 'mini' ? 'mini' : 'menu', screen === 'mini');
   }, [ready, screen]);
 
   // Se i font non arrivano (es. senza rete sul web) si parte lo stesso con quelli di sistema.
@@ -256,6 +259,9 @@ function Root() {
     setScreen('game');
   };
   const toMap = () => { game.leave(); setScreen('map'); };
+  // Mini gioco bonus dopo un ordine; finito, si passa al prossimo ordine.
+  const openMini = (kind) => { game.leave(); setMini(kind); setScreen('mini'); };
+  const closeMini = () => { stopMusic(); game.next(); setScreen('game'); setMini(null); };
   const playing = screen === 'game' && game.lvl;
 
   return (
@@ -270,7 +276,9 @@ function Root() {
           />
         </View>
       ) : playing ? (
-        <GameScreen game={game} onMap={toMap} muted={muted} onMute={settings.toggleMute} />
+        <GameScreen game={game} onMap={toMap} onMini={openMini} muted={muted} onMute={settings.toggleMute} />
+      ) : screen === 'mini' && mini ? (
+        <View style={{ flex: 1, width: layout.colW }}><MiniGame key={mini} kind={mini} game={game} onDone={closeMini} /></View>
       ) : screen === 'book' ? (
         <View style={{ flex: 1, width: layout.colW }}><Book game={game} onBack={() => setScreen('map')} cols={layout.mapCols} /></View>
       ) : (
@@ -280,7 +288,7 @@ function Root() {
   );
 }
 
-function GameScreen({ game, onMap, muted, onMute }) {
+function GameScreen({ game, onMap, onMini, muted, onMute }) {
   const [layerRef, layerBox, onLayerLayout] = useBox();
   const [boardRef, boardBox, onBoardLayout] = useBox();
   const [pizzaRef, pizzaBox, onPizzaLayout] = useBox();
@@ -422,12 +430,14 @@ function GameScreen({ game, onMap, muted, onMute }) {
         />
       </View>
 
-      {game.modal && <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} />}
+      {game.modal && (game.modal.type === 'bell'
+        ? <QuickMini key={'bell' + game.bells} kind={game.modal.kind} onEnd={(points) => game.bellDone(points)} />
+        : <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} onMini={onMini} />)}
     </>
   );
 }
 
-function GameModal({ game, onMap }) {
+function GameModal({ game, onMap, onMini }) {
   const layout = useLayout();
   const { lvl, modal } = game;
   const [shared, setShared] = useState(false);
@@ -574,12 +584,20 @@ function GameModal({ game, onMap }) {
           </View>
         )}
         <Won list={modal.trophies} />
+        {modal.mini && <Text style={styles.small}>Hai servito {game.lvlIdx + 1} ordini: c’è un mini gioco bonus, “{MINIS[modal.mini].name}”.</Text>}
         <View style={styles.btns}>
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
           }} />
-          {daily ? <Btn label="Alla mappa" onPress={onMap} /> : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
+          {daily ? <Btn label="Alla mappa" onPress={onMap} />
+            : modal.mini ? <Btn icon={MINIS[modal.mini].icon} label="Bonus!" onPress={() => onMini(modal.mini)} />
+              : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
         </View>
+        {modal.mini && (
+          <Pressable onPress={() => game.next()} style={styles.reset} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.resetT}>Salta il bonus</Text>
+          </Pressable>
+        )}
         {!daily && toMap}
       </>
     );

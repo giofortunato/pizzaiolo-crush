@@ -92,7 +92,13 @@ function prepareMusic() {
 const srcFor = (m) => (m ? TRACKS[m] || TRACKS[DEFAULT_TRACK] : null);
 const wanted = () => !!srcFor(mood) && musicOn && !muted && AppState.currentState === 'active';
 
-export function playMusic(which) { mood = which || DEFAULT_TRACK; syncMusic(); }
+// `fromStart`: il brano riparte da capo anche se era lo stesso di prima (partita nuova o "Riprova").
+// Senza, dopo una pausa o la legna, riprende da dove si era fermato.
+// `keep`: anche se si torna da un altro brano, riprende da dove era rimasto (fine del campanello).
+let restart = false, keep = false;
+export function playMusic(which, fromStart = false, keepPlace = false) {
+  mood = which || DEFAULT_TRACK; restart = fromStart; keep = keepPlace; syncMusic();
+}
 export function stopMusic() { mood = null; syncMusic(); }
 
 // Sul web il browser fa partire l'audio solo durante un gesto dell'utente (su iPhone: quando si solleva il dito),
@@ -118,7 +124,8 @@ function syncMusic() {
     if (!wanted()) { if (current) silence(current); return; }
     const next = trackFor(srcFor(mood));
     if (current && current !== next) silence(current);
-    if (current !== next) { try { next.seekTo(0).catch(() => {}); } catch {} }
+    if ((current !== next && !keep) || restart) { try { next.seekTo(0).catch(() => {}); } catch {} }
+    restart = false; keep = false;
     current = next;
     next.play();
     ramp(next, MUSIC_VOLUME);

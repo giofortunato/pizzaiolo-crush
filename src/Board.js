@@ -7,7 +7,7 @@ import { motion } from './motion';
 
 export const PAD = 3;
 
-const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
+const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, selected }) {
   const g = cell * 0.03, size = cell - 2 * g; // tessere fitte: più spazio al disegno
   // La Pala si riconosce dal tipo: quando viene usata perde `sp` ma resta a schermo finché sparisce.
   const pala = sp === 'bomb' || t >= BOMB;
@@ -26,12 +26,14 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, cell, selected }) {
         dough && styles.dough,
         dough && hp < 2 && styles.doughHalf,
         coal && styles.coal,
+        bell && styles.bellTile,
       ]}
     >
       <Icon name={pala ? 'pala' : dough ? 'dough' : coal ? 'coal' : t} size={size * 0.86} />
       {lock && <View style={[styles.flour, { borderRadius: size * 0.2 }]} />}
       {sp === 'row' && <View style={[styles.stripe, { left: '10%', right: '10%', bottom: '7%', height: '12%' }]} />}
       {sp === 'col' && <View style={[styles.stripe, { top: '10%', bottom: '10%', right: '7%', width: '12%' }]} />}
+      {bell && <View style={[styles.bell, { width: size * 0.5, height: size * 0.5, borderRadius: size * 0.25 }]}><Icon name="bell" size={size * 0.4} /></View>}
     </Animated.View>
   );
 });
@@ -135,7 +137,7 @@ export default function Board({ game, width }) {
     <View style={[styles.frame, { width, height: width + EDGE_TOP + EDGE_BOTTOM }]}>
     <View style={[styles.inner, { width: inner, height: inner, touchAction: 'none' }]} {...pan.panHandlers}>
       {[...game.tiles.values()].map((t) => (
-        <Tile key={t.id} tile={t} t={t.t} sp={t.sp} hp={t.hp} lock={t.lock} cell={cell} selected={sel === t} />
+        <Tile key={t.id} tile={t} t={t.t} sp={t.sp} hp={t.hp} lock={t.lock} bell={!!t.bell} cell={cell} selected={sel === t} />
       ))}
       {game.effects.map((e) => <Effect key={e.id} e={e} cell={cell} />)}
       {game.guide && <Hand guide={game.guide} cell={cell} />}
@@ -158,6 +160,9 @@ const styles = StyleSheet.create({
   // Farina sopra un ingrediente: velo bianco con bordo, l'ingrediente si intravede sotto.
   coal: { backgroundColor: '#5a4a40', borderTopColor: '#7a665a', borderBottomColor: '#2b2320' },
   flour: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.62)', borderWidth: 2, borderColor: '#fff', borderStyle: 'dashed' },
+  // Campanello: tessera bordata d'oro con il campanello nell'angolo.
+  bellTile: { borderWidth: 3, borderColor: C.saffron, borderTopColor: C.saffron, borderBottomColor: C.saffronDark },
+  bell: { position: 'absolute', right: -3, top: -3, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   hand: { position: 'absolute', left: 0, top: 0, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   stripe: { position: 'absolute', backgroundColor: C.tomato, borderRadius: 3, borderWidth: 2, borderColor: C.saffron, borderStyle: 'dashed' },
   beam: { position: 'absolute', backgroundColor: '#ffb347', borderRadius: 8, shadowColor: '#ff7a3d', shadowOpacity: 1, shadowRadius: 10 },

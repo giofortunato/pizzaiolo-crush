@@ -3,9 +3,11 @@ import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_S
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
+  placeBell, countBells,
 } from './rules';
 import { pizzaSpots } from './spots';
-import { emptyProgress, recordWin, recordDaily, recordRush, checkTrophies, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
+import { emptyProgress, recordWin, recordDaily, recordRush, recordMini, checkTrophies, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
+import { bonusMini, quickMoves, BELL_EVERY, BELL_MAX, MINI_UNLOCK, KINDS } from './minigames';
 import { sfx, playMusic, stopMusic } from './sound';
 import { haptic } from './haptic';
 import { motion } from './motion';
@@ -144,6 +146,9 @@ export class Game {
     this.tiles = new Map();
     this.grid = cells.map((row, r) => row.map((x, c) => this.makeTile(x, r, c)));
     this.genSpots();
+    this.bells = 0;     // campanelli comparsi in questo ordine
+    this.sinceBell = 0; // mosse dall'ultimo campanello
+    this.bellHit = false;
   }
 
   fresh() {
@@ -199,7 +204,8 @@ export class Game {
   begin() {
     this.modal = null;
     this.over = false;
-    playMusic(this.lvl.mood);
+    // Partita nuova (anche "Riprova"): la musica riparte da capo.
+    playMusic(this.lvl.mood, this.isNew);
     if (this.isNew) { this.isNew = false; this.stat({ games: this.progress.stats.games + 1 }); }
     this.persist();
     // Primissima partita: una mano mostra subito quale scambio fare.
@@ -214,6 +220,15 @@ export class Game {
     if (this.mode === 'rush') this.startRush();
     else if (this.mode === 'daily') this.startDaily(this.day);
     else this.startLevel();
+  }
+
+  // Mini gioco bonus finito (vedi MiniGame.js): record e gettoni.
+  playedMini(kind, points, stars) {
+    const res = recordMini(this.progress, kind, points, stars);
+    this.progress = res.progress;
+    this.persist();
+    this.emit();
+    return res;
   }
 
   stat(patch) { this.progress = { ...this.progress, stats: { ...this.progress.stats, ...patch } }; }
@@ -430,11 +445,56 @@ export class Game {
   // Fine di una mossa (o di un attrezzo): rimescola se serve, controlla se è finita, salva.
   async settle() {
     if (this.mode !== 'rush' && !this.done()) await this.burnCoal();
+    if (this.bellHit) {
+      this.bellHit = false;
+      if (!this.done()) return this.ring();
+    } else this.maybeBell();
+    await this.finishTurn();
+  }
+
+  async finishTurn() {
     if (!this.done() && this.moves > 0 && !findMove(this.grid)) await this.shuffle();
     this.busy = false;
     this.checkEnd();
     if (!this.over) { this.persist(); this.armHint(); }
     this.emit();
+  }
+
+  // ---------- campanello ----------
+  // Ogni tanto un ingrediente prende un campanello (vedi minigames.js). Solo negli ordini, non nell'ora di punta.
+  maybeBell() {
+    if (this.mode === 'rush' || this.progress.unlocked < MINI_UNLOCK || this.bells >= BELL_MAX || this.done()) return;
+    if (countBells(this.grid)) return;
+    if (++this.sinceBell < BELL_EVERY || Math.random() < 0.5) return;
+    const x = placeBell(this.grid);
+    if (!x) return;
+    this.bells++;
+    this.sinceBell = 0;
+    this.bounce(x);
+    sfx('special');
+    this.say('Un campanello! Mettilo in fila per un mini gioco.');
+  }
+
+  // Campanello messo in fila: si ferma tutto e parte un giro di mini gioco (finestra 'bell').
+  ring() {
+    const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+    this.clearHint();
+    this.persist();
+    haptic('success'); sfx('special');
+    playMusic('mini', true);
+    this.modal = { type: 'bell', kind };
+    this.emit();
+  }
+
+  // Fine del giro: le mosse vinte, poi la mossa finisce come le altre (rimescola, controlla la fine, salva).
+  bellDone(points) {
+    if (!this.modal || this.modal.type !== 'bell') return;
+    const add = quickMoves(this.modal.kind, points);
+    this.moves += add;
+    this.modal = null;
+    playMusic(this.lvl.mood, false, true);
+    this.say(add ? `Bravo! +${add} ${add === 1 ? 'mossa' : 'mosse'}` : 'Peccato, niente mosse in più.');
+    this.finishTurn();
   }
 
   // Carbone: se per COAL_TURNS mosse non ne togli nessuno, brucia un ingrediente lì accanto.
@@ -481,6 +541,9 @@ export class Game {
     for (const t of created) this.bounce(t);
     for (const t of damaged) this.bounce(t);
     countMade(this.made, created);
+    // un campanello in fila (anche se lì nasce un Forno o una Pala) fa partire il mini gioco
+    for (const x of created) if (x.bell) { x.bell = false; this.bellHit = true; }
+    if (removed.some(({ x }) => x.bell)) this.bellHit = true;
     const st = this.progress.stats;
     const fire = created.filter((x) => x.sp !== 'bomb').length, pala = created.length - fire;
     const dough = removed.filter(({ x }) => x.t === DOUGH).length, coal = removed.filter(({ x }) => x.t === COAL).length;
@@ -571,7 +634,7 @@ export class Game {
       const bonus = this.moves * 50;
       this.score += bonus;
       const stars = this.stars();
-      let record = false, gained = 0, streak = 0;
+      let record = false, gained = 0, streak = 0, mini = null;
       this.stat({ served: this.progress.stats.served + 1 });
       if (this.mode === 'daily') {
         const before = this.progress;
@@ -579,6 +642,7 @@ export class Game {
         gained = this.progress.coins - before.coins;
         streak = dailyStreak(this.progress, this.day);
       } else {
+        mini = bonusMini(this.lvlIdx, this.progress.unlocked);
         const res = recordWin(this.progress, this.lvlIdx, stars, this.score);
         this.progress = res.progress; record = res.record; gained = res.gained;
       }
@@ -588,7 +652,7 @@ export class Game {
       haptic('success'); sfx('win');
       this.emit();
       await wait(400);
-      this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies };
+      this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies, mini };
       this.emit();
     } else if (this.moves <= 0) {
       this.over = true;

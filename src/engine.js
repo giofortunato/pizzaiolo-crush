@@ -14,6 +14,9 @@ import { motion } from './motion';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+// Una mossa a metà (animazioni in corso) si interrompe se nel frattempo la partita cambia:
+// esci dall'ora di punta, ricominci, apri un altro ordine. Vedi Game.tick e Game.guard.
+const CANCEL = new Error('partita cambiata');
 
 /**
  * Il gioco, fuori da React: stato, animazioni, suoni.
@@ -51,6 +54,24 @@ export class Game {
     this.sel = null;
     // Partita lasciata a metà mentre se ne apre un'altra (vedi park): resta salvata finché non inforni la nuova.
     this.parked = null;
+    this.gen = 0; // cresce a ogni partita nuova: le mosse ancora in corso della vecchia si fermano
+    this.idlers = []; // chi aspetta che la scacchiera sia ferma (vedi idle)
+  }
+
+  // Attesa dentro una mossa: se intanto la partita è cambiata, la mossa si ferma qui.
+  tick(p) {
+    const g = this.gen;
+    return p.then(() => { if (g !== this.gen) throw CANCEL; });
+  }
+  // Fa partire una mossa (o un controllo) asincrona: se viene interrotta, niente errore.
+  guard(p) { return p.catch((e) => { if (e !== CANCEL) throw e; }); }
+  // Si risolve quando la scacchiera è ferma (nessuna mossa in corso).
+  idle() { return this.busy ? new Promise((r) => this.idlers.push(r)) : Promise.resolve(); }
+  setIdle() {
+    this.busy = false;
+    const list = this.idlers;
+    this.idlers = [];
+    for (const r of list) r();
   }
 
   emit() { this.onChange(); }
@@ -101,7 +122,7 @@ export class Game {
     this.clearHint();
     stopMusic();
     this.tool = null;
-    if (this.mode === 'rush') { this.stopClock(); this.lvl = null; this.modal = null; this.over = true; }
+    if (this.mode === 'rush') { this.gen++; this.setIdle(); this.stopClock(); this.lvl = null; this.modal = null; this.over = true; }
     // Partita parcheggiata: torna in tavola (ora di punta finita o lasciata, ordine nuovo non infornato).
     if (this.parked && (this.mode === 'rush' || (this.over && this.modal && this.modal.type === 'start'))) {
       const cur = this.parked;
@@ -151,6 +172,7 @@ export class Game {
 
   // ---------- livello ----------
   setup(mode, idx, lvl, cells) {
+    this.gen++;
     this.clearHint();
     this.stopClock();
     this.mode = mode;
@@ -158,7 +180,7 @@ export class Game {
     this.lvl = lvl;
     this.startMoves = lvl.moves;
     this.over = true;
-    this.busy = false;
+    this.setIdle();
     this.sel = null;
     this.tool = null;
     this.guide = null;
@@ -262,7 +284,7 @@ export class Game {
     this.stopClock();
     this.clock = setInterval(() => {
       this.timeLeft--;
-      if (this.timeLeft <= 0) { this.timeLeft = 0; this.stopClock(); if (!this.busy) this.checkEnd(); }
+      if (this.timeLeft <= 0) { this.timeLeft = 0; this.stopClock(); if (!this.busy) this.guard(this.checkEnd()); }
       this.emit();
     }, 1000);
   }
@@ -408,12 +430,12 @@ export class Game {
 
   tap(p) {
     if (this.busy || this.over) return;
-    if (this.tool) return this.useTool(p);
+    if (this.tool) return this.guard(this.useTool(p));
     this.armHint();
     const tile = this.grid[p.r][p.c];
     if (!canMove(tile)) return this.refuse(tile);
     const s = this.sel;
-    if (s && Math.abs(s.r - p.r) + Math.abs(s.c - p.c) === 1) { this.sel = null; this.trySwap(s.r, s.c, p.r, p.c); return; }
+    if (s && Math.abs(s.r - p.r) + Math.abs(s.c - p.c) === 1) { this.sel = null; this.guard(this.trySwap(s.r, s.c, p.r, p.c)); return; }
     this.sel = s && s.r === p.r && s.c === p.c ? null : p;
     this.emit();
   }
@@ -423,7 +445,7 @@ export class Game {
     const r2 = p.r + dr, c2 = p.c + dc;
     if (r2 < 0 || r2 >= N || c2 < 0 || c2 >= N) return;
     this.sel = null;
-    this.trySwap(p.r, p.c, r2, c2);
+    this.guard(this.trySwap(p.r, p.c, r2, c2));
   }
 
   async trySwap(r1, c1, r2, c2) {
@@ -435,7 +457,7 @@ export class Game {
     swapCells(this.grid, r1, c1, r2, c2); this.move(a, r2, c2); this.move(b, r1, c1);
     sfx('swap');
     this.emit();
-    await wait(200);
+    await this.tick(wait(200));
 
     const combo = comboClear(this.grid, a, b);
     if (combo) {
@@ -450,10 +472,10 @@ export class Game {
       if (!findMatches(this.grid).length) {
         swapCells(this.grid, r1, c1, r2, c2); this.move(a, r1, c1); this.move(b, r2, c2);
         haptic('error'); sfx('bad');
-        await wait(200);
+        await this.tick(wait(200));
         this.shake(a); this.shake(b);
-        await wait(240);
-        this.busy = false; this.emit();
+        await this.tick(wait(240));
+        this.setIdle(); this.emit();
         this.armHint();
         return;
       }
@@ -481,8 +503,8 @@ export class Game {
 
   async finishTurn() {
     if (!this.done() && this.moves > 0 && !findMove(this.grid)) await this.shuffle();
-    this.busy = false;
-    this.checkEnd();
+    this.setIdle();
+    this.guard(this.checkEnd());
     if (!this.over) { this.persist(); this.armHint(); }
     this.emit();
   }
@@ -530,7 +552,7 @@ export class Game {
     this.modal = null;
     playMusic(this.lvl.mood, false, true);
     this.say(add ? `Bravo! +${add} ${add === 1 ? 'mossa' : 'mosse'}` : 'Peccato, niente mosse in più.');
-    this.finishTurn();
+    this.guard(this.finishTurn());
   }
 
   // Carbone: se per COAL_TURNS mosse non ne togli nessuno, brucia un ingrediente lì accanto.
@@ -548,7 +570,7 @@ export class Game {
     this.bounce(x);
     haptic('error'); sfx('bad');
     this.emit();
-    await wait(300);
+    await this.tick(wait(300));
   }
 
   async resolve(swapped) {
@@ -607,10 +629,10 @@ export class Game {
     if (pine && this.lvl.nonno) sfx('nonno');
     if (pine && this.lvl.nonno) this.say(NONNO[this.nonnoCount++ % NONNO.length], 'gennaro', true);
     this.emit();
-    await wait(180);
+    await this.tick(wait(180));
     removed.forEach(({ x }) => this.tiles.delete(x.id));
     await this.gravity();
-    await wait(280);
+    await this.tick(wait(280));
   }
 
   async gravity() {
@@ -618,7 +640,7 @@ export class Game {
     for (const m of moved) this.move(m.x, m.r, m.c);
     const fresh = holes.map((h) => (this.grid[h.r][h.c] = this.makeTile({ t: this.pick() }, h.r, h.c, h.from)));
     this.emit();
-    await nextFrame();
+    await this.tick(nextFrame());
     for (const t of fresh) this.move(t, t.r, t.c);
   }
 
@@ -626,7 +648,7 @@ export class Game {
     this.say('Rimescolo gli ingredienti…');
     reshuffle(this.grid, () => this.pick());
     this.emit();
-    await wait(300);
+    await this.tick(wait(300));
   }
 
   // ---------- stato ----------
@@ -664,7 +686,7 @@ export class Game {
       stopMusic();
       haptic('success'); sfx('win');
       this.emit();
-      await wait(400);
+      await this.tick(wait(400));
       this.modal = { type: 'rush', record: res.record, gained: res.gained, trophies };
       this.emit();
     } else if (this.done()) {
@@ -689,7 +711,7 @@ export class Game {
       stopMusic();
       haptic('success'); sfx('win');
       this.emit();
-      await wait(400);
+      await this.tick(wait(400));
       this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies, mini };
       this.emit();
     } else if (this.moves <= 0) {
@@ -698,7 +720,7 @@ export class Game {
       this.persist();
       stopMusic();
       haptic('error'); sfx('lose');
-      await wait(400);
+      await this.tick(wait(400));
       this.modal = { type: 'lose', trophies };
       this.emit();
     }

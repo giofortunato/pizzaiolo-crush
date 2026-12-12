@@ -243,8 +243,8 @@ test('reshuffle: lascia stare impasto e speciali, e trova una mossa', () => {
 });
 
 test('starsFor: soglie delle stelle', () => {
-  assert.equal(starsFor(7, 20), 3);
-  assert.equal(starsFor(6, 20), 2);
+  assert.equal(starsFor(9, 20), 3);
+  assert.equal(starsFor(8, 20), 2);
   assert.equal(starsFor(3, 20), 2);
   assert.equal(starsFor(2, 20), 1);
   assert.equal(starsFor(0, 20), 1);

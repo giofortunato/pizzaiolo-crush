@@ -108,7 +108,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - Allinea 3 o più ingredienti uguali.
 - **4 in fila → Forno**: brucia un'intera riga o colonna.
 - **5 in fila, a L o a T → Pala**: scambiala con un ingrediente per prenderli tutti. Due pale insieme svuotano la griglia.
-- Completi l'ordine prima di finire le mosse e le mosse avanzate diventano punti bonus e stelle (da 1 a 3).
+- Completi l'ordine prima di finire le mosse e le mosse avanzate diventano punti bonus e stelle (da 1 a 3):
+  3 stelle se avanzi almeno il 45% delle mosse di partenza, 2 dal 15%.
 - **Ingredienti infarinati** (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
 - **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno) per cuocerlo.
 - **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno) lo toglie.
@@ -140,6 +141,8 @@ npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocan
 
 Quando aggiungi o modifichi un ordine in `src/data.js`, lancia `npm run sim` e regola `moves`
 finché la percentuale "a caso" scende piano piano da un ordine al successivo.
+Il simulatore conta anche il bollino "+2" dal 6° ordine. Curva di riferimento "a caso": da ~99% (ordine 1)
+a ~50% (12), ~30% (20), ~20% (25-29) e sotto il 10% per la Pizza dello Chef, che chiude il primo giro.
 
 ## Prossimi passi possibili
 

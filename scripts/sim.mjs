@@ -2,11 +2,13 @@
 // e dice quante volte si vince. Uso: node scripts/sim.mjs [partite per ordine]
 //   "a caso"  = sceglie una mossa valida qualsiasi (un giocatore distratto)
 //   "attento" = sceglie la mossa che raccoglie più ingredienti richiesti (guarda una mossa avanti)
+// Dal 6° ordine conta anche il bollino "+2" (campanello), come nell'app: le sue mosse non valgono stelle.
 import { pathToFileURL } from 'node:url';
 import { LEVELS, COAL, COAL_TURNS } from '../src/data.js';
+import { BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_UNLOCK } from '../src/minigames.js';
 import {
   keyOf, findMatches, findMoves, swapCells, planSpecials, clearStep, collapse,
-  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
+  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf, countBells, placeBell,
 } from '../src/rules.js';
 
 const games = +process.argv[2] || 300;
@@ -25,6 +27,7 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
     countMade(st.made, res.created);
     if (lvl.cook) useful += 2 * res.damaged.length; // un colpo all'impasto è già mezzo lavoro
     for (const { x } of res.removed) {
+      if (x.bell) { st.bell = true; useful += 2; }
       if (x.t === COAL) { st.hit = true; useful += 2; }
       if (x.t >= 90) { if (lvl.cook) useful += 2; continue; }
       if (wanted(x.t)) useful++;
@@ -56,12 +59,13 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
 }
 
 const done = (lvl, got, st, grid) => goalsDone(goalsOf(lvl, got, st.made, grid));
-const copy = (st) => ({ made: { ...st.made }, burn: st.burn, hit: false });
+const copy = (st) => ({ made: { ...st.made }, burn: st.burn, hit: false, bell: false });
 
 // `onEnd` (facoltativo) riceve gli obiettivi a fine partita: serve per capire cosa manca quando si perde.
-export function game(lvl, smart, onEnd) {
-  const grid = newBoard(lvl, rnd), got = {}, st = { made: {}, burn: 0, hit: false };
-  let moves = lvl.moves;
+// `idx` è la posizione dell'ordine: dal MINI_UNLOCK-esimo in poi compaiono i bollini "+2".
+export function game(lvl, smart, onEnd, idx = 0) {
+  const grid = newBoard(lvl, rnd), got = {}, st = { made: {}, burn: 0, hit: false, bell: false };
+  let moves = lvl.moves, extra = 0, bells = 0, since = 0;
   while (moves > 0 && !done(lvl, got, st, grid)) {
     const options = findMoves(grid);
     if (!options.length) break;
@@ -78,16 +82,18 @@ export function game(lvl, smart, onEnd) {
     }
     play(grid, lvl, got, st, move);
     moves--;
+    if (st.bell) { st.bell = false; if (!done(lvl, got, st, grid)) { moves += BELL_MOVES; extra += BELL_MOVES; } }
+    else if (idx >= MINI_UNLOCK && bells < BELL_MAX && !countBells(grid) && ++since >= BELL_EVERY && rnd() >= 0.5 && placeBell(grid, rnd)) { bells++; since = 0; }
   }
   if (onEnd) onEnd(goalsOf(lvl, got, st.made, grid));
-  return done(lvl, got, st, grid) ? starsFor(moves, lvl.moves) : 0;
+  return done(lvl, got, st, grid) ? starsFor(Math.max(0, moves - extra), lvl.moves) : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(`${games} partite per ordine\n`);
   console.log('ordine'.padEnd(26) + 'a caso   attento   stelle medie (attento)');
   LEVELS.forEach((lvl, i) => {
-    const run = (smart) => { let w = 0, s = 0; for (let g = 0; g < games; g++) { const st = game(lvl, smart); if (st) { w++; s += st; } } return [w / games, w ? s / w : 0]; };
+    const run = (smart) => { let w = 0, s = 0; for (let g = 0; g < games; g++) { const st = game(lvl, smart, null, i); if (st) { w++; s += st; } } return [w / games, w ? s / w : 0]; };
     const [lazy] = run(false), [smart, stars] = run(true);
     const pct = (x) => (Math.round(x * 100) + '%').padStart(5);
     console.log(`${String(i + 1).padStart(2)} ${lvl.pizza.padEnd(22)} ${pct(lazy)}    ${pct(smart)}     ${stars.toFixed(1)}`);

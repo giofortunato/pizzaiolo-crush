@@ -307,7 +307,7 @@ export function reshuffle(grid, pick) {
 
 export function starsFor(moves, startMoves) {
   const r = moves / startMoves;
-  return r >= 0.35 ? 3 : r >= 0.12 ? 2 : 1;
+  return r >= 0.45 ? 3 : r >= 0.15 ? 2 : 1;
 }
 
 // Una griglia salvata è utilizzabile?

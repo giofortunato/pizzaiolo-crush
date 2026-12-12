@@ -4,7 +4,7 @@ import { LEVELS } from '../src/data.js';
 import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
-  dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins,
+  dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins, untilTomorrow,
   TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini,
 } from '../src/progress.js';
 
@@ -180,4 +180,11 @@ test('mini giochi: record e un gettone per stella, e sopravvivono al salvataggio
   assert.deepEqual(p.mini.best, { ...emptyProgress().mini.best, oven: 9 });
   assert.deepEqual(sanitize(JSON.parse(JSON.stringify(p))).mini, p.mini);
   assert.deepEqual(sanitize({ unlocked: 1, mini: { best: { oven: 999, memo: 'x' }, day: '2026-12-06', coins: 2 } }).mini, emptyProgress().mini);
+});
+
+test('conto alla rovescia fino a mezzanotte', () => {
+  assert.equal(untilTomorrow(new Date(2026, 11, 12, 18, 40)), '5 h 20 min');
+  assert.equal(untilTomorrow(new Date(2026, 11, 12, 22, 0)), '2 h');
+  assert.equal(untilTomorrow(new Date(2026, 11, 31, 23, 48)), '12 min');
+  assert.equal(untilTomorrow(new Date(2026, 11, 12, 23, 59, 30)), 'meno di un minuto');
 });

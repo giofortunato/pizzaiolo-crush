@@ -21,7 +21,7 @@ import { initSound, setMuted, setMusic, playMusic, stopMusic } from './src/sound
 import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
-import { dailyStreak, dailyDone } from './src/progress';
+import { dailyStreak, dailyDone, untilTomorrow } from './src/progress';
 import { Icon } from './src/icons';
 import { Avatar } from './src/avatars';
 import { qty } from './src/words';
@@ -366,8 +366,8 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
             <Text style={[styles.orderSay, talk && talk.hot && styles.hot]} numberOfLines={2}>{talk ? talk.text : lvl.hi}</Text>
           </View>
           {rush
-            ? <Moves moves={game.timeLeft} label="secondi" low={game.timeLeft <= 10 && !game.over} />
-            : <Moves moves={game.moves} low={game.moves <= 3 && !game.over} />}
+            ? <Moves moves={game.timeLeft} label={game.timeLeft === 1 ? 'secondo' : 'secondi'} low={game.timeLeft <= 10 && !game.over} />
+            : <Moves moves={game.moves} label={game.moves === 1 ? 'mossa' : 'mosse'} low={game.moves <= 3 && !game.over} />}
           </View>
           {!rush && (
             <>
@@ -503,7 +503,7 @@ function GameModal({ game, onMap, onMini }) {
         </View>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{lvl.moves} mosse</Text>.</Text>
         {daily && <Text style={styles.small}>{dailyDone(game.progress, game.day)
-          ? `Oggi l’hai già servita: puoi rigiocarla, ma gettoni e serie (${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}) li hai già presi.`
+          ? `Oggi l’hai già servita: puoi rigiocarla, ma gettoni e serie (${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}) li hai già presi. La prossima tra ${untilTomorrow()}.`
           : `Oggi è uguale per tutti. Servila per tenere viva la serie: ${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}.`}</Text>}
         {game.mode === 'level' && game.lvlIdx === 0 && (
           <View style={styles.help}>
@@ -548,7 +548,7 @@ function GameModal({ game, onMap, onMini }) {
         <Text style={styles.p}>
           {game.mode === 'rush'
             ? <>Restano <Text style={styles.strong}>{game.timeLeft} secondi</Text>, {game.score} punti.</>
-            : <>{lvl.who} aspetta la sua {lvl.pizza}: ti restano <Text style={styles.strong}>{game.moves} mosse</Text>.</>}
+            : <>{lvl.who} aspetta la sua {lvl.pizza}: {game.moves === 1 ? 'ti resta' : 'ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</>}
         </Text>
         <View style={styles.btns}><Btn label="Continua" onPress={() => game.unpause()} /></View>
         <Pressable
@@ -571,7 +571,7 @@ function GameModal({ game, onMap, onMini }) {
             <View key={g.id} style={[styles.chip, !g.left && styles.chipDone]}><Icon name={g.icon} size={22} />{g.left ? <Text style={styles.chipN}>{g.left}</Text> : <Icon name="check" size={14} />}</View>
           ))}
         </View>
-        <Text style={styles.p}>Ti restano <Text style={styles.strong}>{game.moves} mosse</Text>.</Text>
+        <Text style={styles.p}>{game.moves === 1 ? 'Ti resta' : 'Ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</Text>
         <View style={styles.btns}><Btn label="Continua" onPress={() => game.begin()} /></View>
         {toMap}
       </>
@@ -589,7 +589,7 @@ function GameModal({ game, onMap, onMini }) {
           ))}
         </View>
         <Text style={styles.quote}>“{lvl.win}”</Text>
-        <Text style={styles.small}>Mosse avanzate: {game.moves}{game.moves > game.earned() ? `, di cui ${game.moves - game.earned()} regalate` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
+        <Text style={styles.small}>Mosse avanzate: {game.moves}{game.moves > game.earned() ? `, di cui ${game.moves - game.earned()} ${game.moves - game.earned() === 1 ? 'regalata' : 'regalate'}` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
           <View style={styles.rewardRow}>
             {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>}
@@ -626,14 +626,15 @@ function GameModal({ game, onMap, onMini }) {
           ))}
         </View>
         <Won list={modal.trophies} />
-        <Text style={styles.small}>
-          {game.canAddLogs()
-            ? `Hai ${qty(game.progress.coins, 'gettone', 'gettoni')}. Con un po’ di legna il forno regge ancora ${LOGS.moves} mosse.`
-            : `La legna per ${LOGS.moves} mosse in più costa ${LOGS.cost} gettoni: li guadagni con le stelle nuove.`}
-        </Text>
-        <View style={styles.btns}>
-          {game.canAddLogs() && <Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${qty(LOGS.cost, 'gettone', 'gettoni')})`} onPress={() => game.addLogs()} />}
-          <Btn label="Riprova" onPress={() => game.retry()} />
+        {/* Riprova è la strada principale: grande e da solo. La legna, se te la puoi permettere, viene dopo. */}
+        <View style={styles.btns}><Btn big label="Riprova" onPress={() => game.retry()} /></View>
+        <View style={styles.logs}>
+          <Text style={styles.small}>
+            {game.canAddLogs()
+              ? `Oppure continua: hai ${qty(game.progress.coins, 'gettone', 'gettoni')}, e con un po’ di legna il forno regge ancora ${LOGS.moves} mosse.`
+              : `La legna per ${LOGS.moves} mosse in più costa ${LOGS.cost} gettoni: li guadagni con le stelle nuove.`}
+          </Text>
+          {game.canAddLogs() && <View style={styles.btns}><Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${qty(LOGS.cost, 'gettone', 'gettoni')})`} onPress={() => game.addLogs()} /></View>}
         </View>
         {toMap}
       </>
@@ -654,11 +655,11 @@ function GameModal({ game, onMap, onMini }) {
   );
 }
 
-function Btn({ label, onPress, alt, icon }) {
+function Btn({ label, onPress, alt, icon, big }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.btn, alt && styles.btnAlt, pressed && styles.btnPressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.btn, alt && styles.btnAlt, big && styles.btnBig, pressed && styles.btnPressed]}>
       {icon && <Icon name={icon} size={24} />}
-      <Text style={[styles.btnT, alt && { color: C.wood }]}>{label}</Text>
+      <Text style={[styles.btnT, alt && { color: C.wood }, big && styles.btnTBig]}>{label}</Text>
     </Pressable>
   );
 }
@@ -763,6 +764,9 @@ const styles = StyleSheet.create({
   btns: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' },
   btn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.tomato, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: 4, borderBottomColor: C.tomatoDark },
   btnAlt: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
+  btnBig: { paddingHorizontal: 48, paddingVertical: 15, borderRadius: 20, borderBottomWidth: 5 },
+  btnTBig: { fontSize: 26 },
+  logs: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(59,36,23,.15)' },
   btnPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
   btnT: { color: '#fff', fontFamily: F.display, fontSize: 18, letterSpacing: 0.3 },
   reset: { alignSelf: 'center', marginTop: 12, padding: 4 },

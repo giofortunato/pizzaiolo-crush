@@ -502,10 +502,20 @@ const vibrate = () => (
     <Path d="M22 34 L14 42 L22 50 L14 58 L22 66 M78 34 L86 42 L78 50 L86 58 L78 66" stroke={CREAM} strokeWidth={5} {...line} />
   </G>
 );
+// Ingranaggio delle impostazioni.
+const gear = () => (
+  <G>
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+      <Rect key={a} x={42} y={8} width={16} height={22} rx={4} fill={CREAM} transform={`rotate(${a} 50 50)`} />
+    ))}
+    <Circle cx={50} cy={50} r={30} fill={CREAM} />
+    <Circle cx={50} cy={50} r={12} fill="#5a3217" />
+  </G>
+);
 
 export const ICON = {
   pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, bell, lock, fire, flour, burst, hand, calendar, timer,
-  pause, map, orders, book, trophy, soundOn, soundOff, music, vibrate,
+  pause, map, orders, book, trophy, soundOn, soundOff, music, vibrate, gear,
 };
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });
 

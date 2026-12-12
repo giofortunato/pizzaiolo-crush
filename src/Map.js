@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
-import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins } from './progress';
+import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins, untilTomorrow } from './progress';
 import { C, F } from './theme';
 import { CREDITS } from './music';
 import { Icon } from './icons';
@@ -11,13 +11,17 @@ import { qty } from './words';
 const RUSH_UNLOCK = 3; // l'ora di punta si apre dopo tre ordini serviti
 
 // Interruttore tondo delle impostazioni (suoni, musica, vibrazione).
-function Toggle({ on, icon, off, label, onPress }) {
+// Riga del pannello impostazioni: icona, scritta e interruttore. Tutta la riga si tocca.
+function Setting({ on, icon, off, label, onPress }) {
   return (
     <Pressable
-      onPress={onPress} hitSlop={6} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={[styles.toggle, !on && styles.toggleOff]}
+      onPress={onPress} hitSlop={4} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
+      style={({ pressed }) => [styles.setting, pressed && styles.nodePressed]}
     >
-      <Icon name={on ? icon : off} size={22} />
+      <Icon name={on ? icon : off} size={24} style={!on && styles.dim} />
+      <Text style={styles.settingT}>{label}</Text>
+      <Text style={styles.settingS}>{on ? 'Sì' : 'No'}</Text>
+      <View style={[styles.track, on && styles.trackOn]}><View style={[styles.knob, on && styles.knobOn]} /></View>
     </Pressable>
   );
 }
@@ -28,10 +32,17 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
   const nodeW = cols === 3 ? '31.5%' : `${(100 - (cols - 1) * 1.6) / cols}%`;
   const p = game.progress;
   const [confirm, setConfirm] = useState(false);
+  const [panel, setPanel] = useState(false);
   // Si vedono tutti gli ordini del giro in cui sei; finito un giro compare il successivo, più difficile.
   const count = LEVELS.length * (Math.floor(p.unlocked / LEVELS.length) + 1);
   const resumable = game.inProgress('level') ? game.lvlIdx : -1;
-  const today = dayKey();
+  // L'ora che passa: aggiorna il conto alla rovescia e, a mezzanotte, la pizza del giorno.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 20000);
+    return () => clearInterval(t);
+  }, []);
+  const today = dayKey(new Date(now));
   const daily = dailyLevel(today).lvl, dailyOk = dailyDone(p, today), streak = dailyStreak(p, today);
   const rushOpen = p.unlocked >= RUSH_UNLOCK;
   // Si apre già scorsa sull'ordine da giocare (quello in corso, o il prossimo), una volta sola.
@@ -64,12 +75,20 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
           <Icon name="book" size={22} />
           <Text style={styles.bookT}>Ricettario</Text>
         </Pressable>
-        <View style={styles.toggles}>
-          <Toggle on={!settings.muted} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleMute} />
-          <Toggle on={settings.music} icon="music" off="music" label="Musica" onPress={settings.toggleMusic} />
-          <Toggle on={settings.haptics} icon="vibrate" off="vibrate" label="Vibrazione" onPress={settings.toggleHaptics} />
-        </View>
+        <Pressable
+          onPress={() => setPanel(!panel)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Impostazioni" accessibilityState={{ expanded: panel }}
+          style={[styles.gear, panel && styles.gearOn]}
+        >
+          <Icon name="gear" size={22} />
+        </Pressable>
       </View>
+      {panel && (
+        <View style={styles.panel}>
+          <Setting on={!settings.muted} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleMute} />
+          <Setting on={settings.music} icon="music" off="music" label="Musica" onPress={settings.toggleMusic} />
+          <Setting on={settings.haptics} icon="vibrate" off="vibrate" label="Vibrazione" onPress={settings.toggleHaptics} />
+        </View>
+      )}
 
       <ScrollView ref={scroll} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         <Pressable
@@ -81,7 +100,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Pizza del giorno: {daily.pizza}</Text>
             <Text style={styles.specialS}>
-              {dailyOk ? 'Servita! Puoi rigiocarla, domani ne arriva un’altra.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${dailyCoins(streak + 1)} gettoni.`}
+              {dailyOk ? `Servita! La prossima tra ${untilTomorrow(new Date(now))}.` : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${dailyCoins(streak + 1)} gettoni.`}
               {streak > 0 ? ` Serie: ${qty(streak, 'giorno', 'giorni')}.` : ''}
             </Text>
           </View>
@@ -156,11 +175,20 @@ const styles = StyleSheet.create({
   coins: { flexDirection: 'row', alignItems: 'baseline', gap: 5, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17 },
   coinsL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
-  toggles: { flexDirection: 'row', gap: 8 },
   bookBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingLeft: 8, paddingRight: 12, height: 38 },
   bookT: { color: C.cream, fontFamily: F.bodyBold, fontSize: 14 },
-  toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
-  toggleOff: { opacity: 0.4 },
+  gear: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
+  gearOn: { backgroundColor: 'rgba(0,0,0,.55)', borderWidth: 2, borderColor: C.saffron },
+  // Pannello impostazioni: si apre sotto la barra, una riga per interruttore.
+  panel: { backgroundColor: 'rgba(0,0,0,.35)', borderRadius: 16, paddingVertical: 4, paddingHorizontal: 12 },
+  setting: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
+  settingT: { flex: 1, color: C.cream, fontFamily: F.bodyBold, fontSize: 15 },
+  settingS: { color: C.cream, fontFamily: F.body, fontSize: 13, opacity: 0.7 },
+  dim: { opacity: 0.45 },
+  track: { width: 44, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.2)', padding: 3 },
+  trackOn: { backgroundColor: C.saffron },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.cream },
+  knobOn: { transform: [{ translateX: 18 }] },
 
   // Pizza del giorno e ora di punta: comande larghe in cima alla lista.
   special: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, borderBottomWidth: 4, borderBottomColor: C.creamDark },

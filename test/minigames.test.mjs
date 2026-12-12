@@ -6,12 +6,13 @@ import {
   catchSetup, catchStart, catchStep, catchOver, CATCH_Y, CATCH_MS, spinToss, spinJudge, SPIN_TOSSES,
 } from '../src/minigames.js';
 import { LEVELS, T, COAL } from '../src/data.js';
-import { newBoard, placeBell, countBells, plainCell, validGrid } from '../src/rules.js';
+import { newBoard, placeBell, countBells, plainCell, validGrid, spreadCoal } from '../src/rules.js';
 
 test('bonus: ogni 5 ordini serviti per la prima volta, tutti i giochi a turno', () => {
-  assert.deepEqual([4, 9, 14, 19, 24].map((i) => bonusMini(i, i)), [...KINDS, KINDS[0]]);
-  assert.equal(bonusMini(4, 10), null); // rigiocato: niente bonus
-  assert.equal(bonusMini(3, 3), null);
+  assert.deepEqual([4, 9, 14, 19, 24].map((i) => bonusMini(i, i, true)), [...KINDS, KINDS[0]]);
+  assert.equal(bonusMini(4, 10, true), null); // rigiocato: niente bonus
+  assert.equal(bonusMini(3, 3, true), null);
+  assert.equal(bonusMini(4, 4, false), null); // mini giochi spenti
 });
 
 test('forno: più veloce e più stretto a ogni pizza, zona sempre dentro il termometro', () => {
@@ -107,6 +108,22 @@ test('campanello: solo su un ingrediente normale, e sopravvive al salvataggio', 
   assert.equal(validGrid(saved), true);
   assert.equal(countBells(saved), 1);
   assert.equal('bell' in plainCell({ t: 1 }), false); // le celle normali restano come prima
+  // vecchi salvataggi con un campanello finito sotto il carbone: la partita resta, il campanello sparisce
   saved[0][0] = { ...saved[0][0], t: COAL, hp: 1, bell: true };
+  assert.equal(validGrid(saved), true);
+  assert.equal('bell' in plainCell(saved[0][0]), false);
+  saved[0][0] = { ...saved[0][0], bell: 'si' };
   assert.equal(validGrid(saved), false);
+});
+
+test('il carbone non brucia l’ingrediente col campanello', () => {
+  const grid = newBoard(LEVELS[0], seeded(3)).map((row) => row.map(plainCell));
+  grid[0][0] = { t: COAL, sp: null, hp: 1, lock: false };
+  grid[0][1].bell = true;
+  for (const x of [grid[0][1], grid[1][0]]) { x.sp = null; x.lock = false; }
+  grid[1][0].bell = true; // anche l'altro vicino: non resta niente da bruciare
+  assert.equal(spreadCoal(grid, () => 0), null);
+  delete grid[1][0].bell;
+  assert.equal(spreadCoal(grid, () => 0), grid[1][0]);
+  assert.equal(grid[0][1].bell, true);
 });

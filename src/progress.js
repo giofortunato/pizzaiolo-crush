@@ -106,6 +106,7 @@ function cleanCurrent(cur) {
   return {
     mode: daily ? 'daily' : 'level', day: daily ? cur.day : null,
     lvlIdx: cur.lvlIdx, score: cur.score, moves: cur.moves,
+    extra: isCount(cur.extra) ? cur.extra : 0,
     got: cleanMap(cur.got, isCount),
     nonnoCount: isCount(cur.nonnoCount) ? cur.nonnoCount : 0,
     made: { fire: isCount(cur.made && cur.made.fire) ? cur.made.fire : 0, pala: isCount(cur.made && cur.made.pala) ? cur.made.pala : 0 },

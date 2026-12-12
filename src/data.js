@@ -35,6 +35,7 @@ export const T = [
   { n: 'Peperoni' },
 ];
 
+// `she: true` per le clienti (accordi al femminile nei testi, es. "se n'è andata").
 // `mood` sceglie la musica di sottofondo (vedi src/music.js); `face` è il ritratto del cliente (src/avatars.js).
 // Le mosse degli ordini sono tarate con `node scripts/sim.mjs` (difficoltà crescente).
 // Ostacoli (dal sesto ordine in poi):
@@ -53,7 +54,7 @@ export const LEVELS = [
     win: 'Questa sì che è una margherita!', lose: 'Vabbè, prendo un kebab…',
   },
   {
-    pizza: 'Funghi e olive', mood: 'napoletana', face: 'giulia', who: 'Giulia', types: [0, 1, 2, 3, 4],
+    pizza: 'Funghi e olive', mood: 'napoletana', face: 'giulia', who: 'Giulia', she: true, types: [0, 1, 2, 3, 4],
     need: { 1: 12, 3: 14, 4: 12 }, moves: 19,
     hi: 'Tanti funghi, mi raccomando!',
     win: 'Buonissima, torno domani!', lose: 'Ho una riunione, scappo.',
@@ -71,7 +72,7 @@ export const LEVELS = [
     win: 'Best pizza in Italy, dude!', lose: "Okay… I'll just grab a burger.",
   },
   {
-    pizza: 'Capricciosa', mood: 'lenta', face: 'pina', who: 'Nonna Pina', types: [0, 1, 2, 3, 4, 5],
+    pizza: 'Capricciosa', mood: 'lenta', face: 'pina', who: 'Nonna Pina', she: true, types: [0, 1, 2, 3, 4, 5],
     need: { 0: 15, 1: 15, 3: 15, 4: 12 }, moves: 27,
     hi: 'Come la faceva mio marito, buonanima.',
     win: 'Brava/o, come una volta!', lose: 'Ai miei tempi era più veloce.',
@@ -89,7 +90,7 @@ export const LEVELS = [
     win: 'Bravo guaglione. Ti faccio sapere.', lose: 'Mi hai deluso. Assai.',
   },
   {
-    pizza: 'Parmigiana', mood: 'americana', face: 'rosa', who: 'Zia Rosa', types: [0, 1, 2, 9, 3],
+    pizza: 'Parmigiana', mood: 'americana', face: 'rosa', who: 'Zia Rosa', she: true, types: [0, 1, 2, 9, 3],
     need: { 0: 14, 1: 14, 9: 16, 2: 8 }, moves: 16, flour: 6,
     hi: 'Le melanzane fritte, eh. Non grigliate.',
     win: 'Quasi come la mia. Quasi.', lose: 'Lo sapevo, dovevo farla io.',
@@ -119,7 +120,7 @@ export const LEVELS = [
     win: 'Mo sì che torno a faticare!', lose: 'La pausa è finita, mannaggia.',
   },
   {
-    pizza: 'Frutti di mare', mood: 'mare', face: 'marina', who: 'Marina', types: [0, 16, 7, 2, 8, 4],
+    pizza: 'Frutti di mare', mood: 'mare', face: 'marina', who: 'Marina', she: true, types: [0, 16, 7, 2, 8, 4],
     need: { 0: 14, 16: 16, 7: 12, 8: 10 }, moves: 21, flour: 6, dough: 2, make: { pala: 1 },
     hi: 'Fresca di giornata, mi raccomando.',
     win: 'Sa di mare. Meraviglia!', lose: 'Torno a nuoto, faccio prima.',
@@ -138,7 +139,7 @@ export const LEVELS = [
   },
   // ---------- secondo giro: nuovi clienti e ingredienti (17-25 in T) ----------
   {
-    pizza: 'Bufalina', mood: 'lenta', face: 'carla', who: 'Carla (influencer)', types: [0, 1, 2, 4, 3, 7],
+    pizza: 'Bufalina', mood: 'lenta', face: 'carla', who: 'Carla (influencer)', she: true, types: [0, 1, 2, 4, 3, 7],
     need: { 0: 16, 1: 18, 2: 10 }, moves: 22, flour: 4, coal: 2,
     hi: 'Bella da fotografare, mi raccomando!',
     win: 'Già 300 like! Sei un mito.', lose: 'Non è instagrammabile. Ciao.',
@@ -150,7 +151,7 @@ export const LEVELS = [
     win: 'Questa vale più di una giornata in barca!', lose: 'Torno a mare, va.',
   },
   {
-    pizza: 'Ortolana', mood: 'mare', face: 'vale', who: 'Vale', types: [0, 9, 23, 25, 10, 2],
+    pizza: 'Ortolana', mood: 'mare', face: 'vale', who: 'Vale', she: true, types: [0, 9, 23, 25, 10, 2],
     need: { 9: 12, 23: 14, 25: 14 }, moves: 22, flour: 5, make: { fire: 2 },
     hi: 'Tutte verdure dell\'orto, niente formaggio!',
     win: 'Fresca e leggera, perfetta.', lose: 'Mi faccio un\'insalata.',
@@ -168,7 +169,7 @@ export const LEVELS = [
     win: 'Uagliò, mi hai fatto commuovere.', lose: 'Me la faccio a casa da mia madre.',
   },
   {
-    pizza: 'Carciofi', mood: 'lenta', face: 'angela', who: 'Suor Angela', types: [0, 1, 18, 4, 8, 3],
+    pizza: 'Carciofi', mood: 'lenta', face: 'angela', who: 'Suor Angela', she: true, types: [0, 1, 18, 4, 8, 3],
     need: { 0: 14, 18: 18, 4: 12 }, moves: 22, flour: 6, make: { pala: 1 },
     hi: 'Con pazienza, figliolo. Con pazienza.',
     win: 'Che il Signore ti benedica il forno.', lose: 'Pregherò per te.',
@@ -192,7 +193,7 @@ export const LEVELS = [
     win: 'Questa mi porta fino a Bologna.', lose: 'Mi fermo all\'autogrill.',
   },
   {
-    pizza: 'Prosciutto e funghi', mood: 'piccante', face: 'anna', who: 'Anna (sposina)', types: [0, 1, 19, 3, 4, 2],
+    pizza: 'Prosciutto e funghi', mood: 'piccante', face: 'anna', who: 'Anna (sposina)', she: true, types: [0, 1, 19, 3, 4, 2],
     need: { 1: 16, 19: 16, 3: 16 }, moves: 23, flour: 5, make: { fire: 3 },
     hi: 'La prima pizza da sposati, deve essere perfetta!',
     win: 'La metto nell\'album di nozze!', lose: 'Primo litigio di coppia. Colpa tua.',
@@ -204,7 +205,7 @@ export const LEVELS = [
     win: 'Finalmente qualcuno che sa cos\'è il piccante!', lose: 'Troppo poco piccante. E troppo lenta.',
   },
   {
-    pizza: 'Primavera', mood: 'mare', face: 'lucia', who: 'Lucia la fiorista', types: [0, 1, 20, 23, 9, 25],
+    pizza: 'Primavera', mood: 'mare', face: 'lucia', who: 'Lucia la fiorista', she: true, types: [0, 1, 20, 23, 9, 25],
     need: { 1: 14, 20: 14, 23: 14, 25: 12 }, moves: 22, dough: 3, flour: 4, cook: true,
     hi: 'Colorata come un mazzo di fiori!',
     win: 'Sembra un giardino. Che meraviglia.', lose: 'Appassita prima di arrivare.',

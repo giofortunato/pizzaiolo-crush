@@ -37,7 +37,7 @@ Poi apri **Expo Go** con lo stesso account: il progetto compare nell'elenco, con
 
 ## Musica
 
-Sulla schermata iniziale e sulla mappa suona la musica del menu; in partita parte quella della pizza
+Sulla schermata iniziale e nella schermata Ordini suona la musica del menu; in partita parte quella della pizza
 quando inforni e si ferma a pizza finita. È accesa di
 serie e si spegne dall'interruttore con la nota. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
 
@@ -55,7 +55,7 @@ In `src/music.js` si collega un brano a ogni umore; quelli senza brano usano `na
 
 Due brani sono di **Sascha Ende** ([ende.app](https://ende.app)), licenza
 [CC BY 4.0](https://ende.app/standard-license): uso gratuito anche commerciale, con obbligo di citare
-l'autore (fatto qui e in fondo alla mappa). Per le condizioni del sito: non dichiararli propri, non
+l'autore (fatto qui e in fondo alla schermata Ordini). Per le condizioni del sito: non dichiararli propri, non
 registrarli in sistemi di riconoscimento audio (Content ID).
 
 Sette brani vengono da **Pixabay**, con la [Pixabay Content License](https://pixabay.com/service/license-summary/):
@@ -72,8 +72,8 @@ chi pubblica un video del gioco su YouTube può ricevere un avviso, che si risol
 | lenta | [Notte Stellata - Italian Accordion Music](https://pixabay.com/music/folk-notte-stellata-italian-accordion-music-345499/) | BFCMUSIC, Pixabay | `lenta.m4a` |
 | mare | [Atlas • Italy](https://pixabay.com/music/orchestral-atlas-italy-555394/) | Vadim_Makes_Sound, Pixabay | `mare.m4a` |
 | jazz | [Funny Jazz Cooking Show](https://pixabay.com/music/cartoons-funny-jazz-cooking-show-562047/) | Art_Roseman, Pixabay (con Content ID) | `jazz.m4a` |
-| mini (mini giochi e campanello) | [Chase Me](https://pixabay.com/music/cartoons-chase-me-366064/) | geoffharvey, Pixabay (con Content ID) | `mini.m4a` |
-| menu (schermata iniziale e mappa) | [Italian Pizza](https://pixabay.com/music/cartoons-italian-pizza-562041/) | Art_Roseman, Pixabay (con Content ID) | `menu.m4a` |
+| mini (mini giochi, ora spenti) | [Chase Me](https://pixabay.com/music/cartoons-chase-me-366064/) | geoffharvey, Pixabay (con Content ID) | `mini.m4a` |
+| menu (schermata iniziale e Ordini) | [Italian Pizza](https://pixabay.com/music/cartoons-italian-pizza-562041/) | Art_Roseman, Pixabay (con Content ID) | `menu.m4a` |
 
 I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -b 96000 brano.mp3 assets/sounds/music/<umore>.m4a`
 
@@ -81,8 +81,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 
 | File | Cosa fa |
 |---|---|
-| `App.js` | Avvio, passaggio mappa ↔ partita, schermata di gioco e finestre (inizio, ripresa, vittoria, sconfitta) |
-| `src/Map.js` | Mappa: ordini con stelle e record, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
+| `App.js` | Avvio, passaggio Ordini ↔ partita, schermata di gioco e finestre (inizio, ripresa, vittoria, sconfitta) |
+| `src/Map.js` | Schermata Ordini (la "mappa"): ordini con stelle e record, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
 | `src/Book.js` | Ricettario: pizze servite (disegnate, con stelle e record) e traguardi |
 | `src/minigames.js` | Regole dei mini giochi: giri, punteggio, stelle, quando parte il bonus |
 | `src/MiniGame.js` | Schermata dei mini giochi, forno e comanda, giro veloce del campanello |
@@ -119,22 +119,16 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse:
   Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
-- **Ricettario** (dalla mappa): le pizze servite, con cliente, stelle e record. **Traguardi** (13, in `TROPHIES` di
+- **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (13, in `TROPHIES` di
   `src/progress.js`): ognuno dà gettoni una volta sola, e si vedono a fine partita quando li raggiungi.
 - **Pizza del giorno**: stesso ordine e stessa scacchiera di partenza per tutti; servirla ogni giorno allunga la serie.
 - **Ora di punta** (dopo 3 ordini): 60 secondi, niente ordine, solo punti.
-- **Mini giochi** (regole in `src/minigames.js`, schermate in `src/MiniGame.js` e `src/MiniPlays.js`).
-  Non si scelgono dalla mappa: arrivano come sorpresa.
-  - *Sforna al punto giusto*: una lancetta va da "cruda" a "bruciata"; si tocca quando è nella zona verde
-    (2 punti al centro, 1 nel resto). 5 pizze, sempre più veloci.
-  - *Ricorda la comanda*: il cliente mostra per un attimo da 3 a 6 ingredienti, poi si scelgono a memoria tra 8.
-  - *Prendi al volo*: cadono ingredienti, si sposta la pizza per prendere quelli della comanda (+1) ed evitare
-    carbone e intrusi (-1). 20 secondi.
-  - *Fai girare la pizza*: l'impasto vola e va ripreso toccando quando torna sul pugno. 8 lanci sempre più rapidi.
-  - *Bonus*: ogni 5 ordini serviti per la prima volta parte uno dei quattro giochi (a turno). Un gettone per stella.
-  - *Campanello* (dopo il 5° ordine): ogni tanto un ingrediente ha un campanello. Mettendolo in fila parte un giro
-    veloce di uno dei quattro giochi, che vale fino a 2 mosse in più. Al massimo 2 campanelli per ordine, mai nell'Ora di punta.
-- Dalla mappa puoi rifare un ordine già servito per migliorare stelle e record.
+- **Campanello** (dopo il 5° ordine): ogni tanto un ingrediente ha un bollino rosso "+2". Mettendolo in fila dà subito
+  2 mosse in più (non contano per stelle e bonus, come quelle della Legna). Al massimo 2 campanelli per ordine, mai nell'Ora di punta.
+- **Mini giochi** (spenti): *Sforna al punto giusto*, *Ricorda la comanda*, *Prendi al volo*, *Fai girare la pizza*.
+  Il codice c'è ancora (regole in `src/minigames.js`, schermate in `src/MiniGame.js` e `src/MiniPlays.js`);
+  con `MINI_ON = true` in `src/minigames.js` tornano il bonus ogni 5 ordini nuovi e il giro veloce del campanello.
+- Dalla schermata Ordini puoi rifare un ordine già servito per migliorare stelle e record.
 - La partita si salva dopo ogni mossa: se chiudi l'app a metà ordine, riparti da lì.
 
 ## Test e difficoltà

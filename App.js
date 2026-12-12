@@ -7,7 +7,7 @@ import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import Svg, { Defs, RadialGradient, Stop, Rect, Path, Line } from 'react-native-svg';
 import { Game } from './src/engine';
-import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS } from './src/data';
+import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS, levelFor } from './src/data';
 import { C, F } from './src/theme';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
@@ -253,6 +253,7 @@ function Root() {
   // Dalla mappa: un ordine, la pizza del giorno o l'ora di punta.
   // Se stavi già giocando proprio quello lo riprendi, altrimenti parte da capo.
   const pick = (mode, i) => {
+    game.park(mode, i);
     if (mode === 'rush') game.startRush();
     else if (mode === 'daily') { if (!game.inProgress('daily')) game.startDaily(); }
     else if (!(game.inProgress('level') && game.lvlIdx === i)) game.startLevel(i);
@@ -445,7 +446,7 @@ function GameModal({ game, onMap, onMini }) {
   let body;
   const toMap = (
     <Pressable onPress={onMap} style={styles.reset} hitSlop={8} accessibilityRole="button">
-      <Text style={styles.resetT}>Torna alla mappa</Text>
+      <Text style={styles.resetT}>Torna agli ordini</Text>
     </Pressable>
   );
 
@@ -523,6 +524,9 @@ function GameModal({ game, onMap, onMini }) {
             {lvl.coal ? <Help icon="coal"><Text style={styles.strong}>Carbone</Text> ({lvl.coal}): una fila lì accanto lo toglie. Se per {COAL_TURNS} mosse non ne togli, si allarga.</Help> : null}
           </View>
         ) : null}
+        {game.parked && game.mode !== 'rush' && (
+          <Text style={[styles.small, styles.warn]}>Hai lasciato a metà “{parkedName(game.parked)}”: se inforni questa, quella partita si perde.</Text>
+        )}
         <View style={styles.btns}><Btn label="Inforna!" onPress={() => game.begin()} /></View>
         {toMap}
       </>
@@ -542,7 +546,7 @@ function GameModal({ game, onMap, onMini }) {
           onPress={() => { if (sure) game.retry(); else setSure(true); }}
           style={styles.reset} hitSlop={8} accessibilityRole="button"
         >
-          <Text style={[styles.resetT, sure && styles.resetHot]}>{sure ? 'Sicuro? Tocca ancora per ricominciare' : 'Ricomincia da capo'}</Text>
+          <Text style={[styles.resetT, sure && styles.resetHot]}>{sure ? 'Sicuro? Tocca ancora per ricominciare' : 'Ricomincia questo ordine'}</Text>
         </Pressable>
         {toMap}
       </>
@@ -576,7 +580,7 @@ function GameModal({ game, onMap, onMini }) {
           ))}
         </View>
         <Text style={styles.quote}>“{lvl.win}”</Text>
-        <Text style={styles.small}>Mosse avanzate: {game.moves} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
+        <Text style={styles.small}>Mosse avanzate: {game.moves}{game.moves > game.earned() ? `, di cui ${game.moves - game.earned()} regalate` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
           <View style={styles.rewardRow}>
             {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>}
@@ -589,7 +593,7 @@ function GameModal({ game, onMap, onMini }) {
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
             try { await Share.share({ message: game.shareText() }); setShared(true); } catch {}
           }} />
-          {daily ? <Btn label="Alla mappa" onPress={onMap} />
+          {daily ? <Btn label="Vai agli ordini" onPress={onMap} />
             : modal.mini ? <Btn icon={MINIS[modal.mini].icon} label="Bonus!" onPress={() => onMini(modal.mini)} />
               : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
         </View>
@@ -605,7 +609,7 @@ function GameModal({ game, onMap, onMini }) {
     body = (
       <>
         <Avatar id={lvl.face} mood="angry" size={84} style={styles.bigIcon} />
-        <Text style={styles.h2}>{lvl.who} se n’è andato</Text>
+        <Text style={styles.h2}>{lvl.who} se n’è {lvl.she ? 'andata' : 'andato'}</Text>
         <Text style={styles.quote}>“{lvl.lose}”</Text>
         <View style={styles.list}>
           {game.goals().filter((g) => g.left).map((g) => (
@@ -653,6 +657,9 @@ function Help({ icon, children }) {
   );
 }
 
+// Nome della partita parcheggiata (vedi Game.park), per l'avviso nella finestra di inizio.
+const parkedName = (cur) => (cur.mode === 'daily' ? 'pizza del giorno' : levelFor(cur.lvlIdx).pizza);
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.oven, alignItems: 'center' },
   app: { flex: 1, paddingHorizontal: 12, paddingTop: 6, gap: 10 },
@@ -673,7 +680,7 @@ const styles = StyleSheet.create({
   faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.2 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
-  orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.8, lineHeight: 17 },
+  orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.8, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
   hot: { color: C.tomato, opacity: 1, fontFamily: F.bodyBold },
   moves: { backgroundColor: C.tomato, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', minWidth: 60, borderBottomWidth: 3, borderBottomColor: C.tomatoDark },
   movesLow: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
@@ -722,6 +729,7 @@ const styles = StyleSheet.create({
   p: { color: C.wood, fontFamily: F.body, fontSize: 15, textAlign: 'center', marginVertical: 4 },
   quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.85 },
   small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.7, marginTop: 2 },
+  warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold },
   strong: { fontFamily: F.bodyBold },
   list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.creamDark, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },

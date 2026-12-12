@@ -125,7 +125,8 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 - **Pizza del giorno**: stesso ordine e stessa scacchiera di partenza per tutti; servirla ogni giorno allunga la serie.
 - **Ora di punta** (dopo 3 ordini): 60 secondi, niente ordine, solo punti.
 - **Campanello** (dopo il 5° ordine): ogni tanto un ingrediente ha un bollino rosso "+2". Mettendolo in fila dà subito
-  2 mosse in più (non contano per stelle e bonus, come quelle della Legna). Al massimo 2 campanelli per ordine, mai nell'Ora di punta.
+  2 mosse in più (non contano per stelle e bonus, come quelle della Legna). Se è proprio lui a chiudere l'ordine, vale
+  100 punti. Al massimo 2 campanelli per ordine (il conto resta salvato con la partita), mai nell'Ora di punta.
 - **Mini giochi** (spenti): *Sforna al punto giusto*, *Ricorda la comanda*, *Prendi al volo*, *Fai girare la pizza*.
   Il codice c'è ancora (regole in `src/minigames.js`, schermate in `src/MiniGame.js` e `src/MiniPlays.js`);
   con `MINI_ON = true` in `src/minigames.js` tornano il bonus ogni 5 ordini nuovi e il giro veloce del campanello.

@@ -120,6 +120,9 @@ function cleanCurrent(cur) {
     nonnoCount: isCount(cur.nonnoCount) ? cur.nonnoCount : 0,
     made: { fire: isCount(cur.made && cur.made.fire) ? cur.made.fire : 0, pala: isCount(cur.made && cur.made.pala) ? cur.made.pala : 0 },
     burn: isCount(cur.burn) ? cur.burn : 0,
+    // campanelli già comparsi e mosse dall'ultimo: senza, ricaricando ne arriverebbero più del massimo
+    bells: isCount(cur.bells) ? cur.bells : 0,
+    sinceBell: isCount(cur.sinceBell) ? cur.sinceBell : 0,
     grid: cur.grid.map((row) => row.map(plainCell)),
   };
 }

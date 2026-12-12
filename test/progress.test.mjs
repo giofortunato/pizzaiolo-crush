@@ -8,7 +8,7 @@ import {
   TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini,
 } from '../src/progress.js';
 
-const current = () => ({ lvlIdx: 6, score: 120, moves: 9, extra: 2, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, grid: newBoard(LEVELS[6]) });
+const current = () => ({ lvlIdx: 6, score: 120, moves: 9, extra: 2, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, bells: 1, sinceBell: 3, grid: newBoard(LEVELS[6]) });
 
 test('sanitize: scarta la spazzatura', () => {
   assert.equal(sanitize(null), null);
@@ -187,4 +187,12 @@ test('conto alla rovescia fino a mezzanotte', () => {
   assert.equal(untilTomorrow(new Date(2026, 11, 12, 22, 0)), '2 h');
   assert.equal(untilTomorrow(new Date(2026, 11, 31, 23, 48)), '12 min');
   assert.equal(untilTomorrow(new Date(2026, 11, 12, 23, 59, 30)), 'meno di un minuto');
+});
+
+test('partita in corso salvata prima dei campanelli: conto a zero', () => {
+  const { bells, sinceBell, ...old } = current();
+  const cur = sanitize({ ...emptyProgress(), unlocked: 6, current: { ...old, mode: 'level' } }).current;
+  assert.equal(cur.bells, 0);
+  assert.equal(cur.sinceBell, 0);
+  assert.equal(sanitize({ ...emptyProgress(), unlocked: 6, current: { ...current(), mode: 'level', bells: -1 } }).current.bells, 0);
 });

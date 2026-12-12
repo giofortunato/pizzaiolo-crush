@@ -31,6 +31,7 @@ export class Game {
     this.progress = emptyProgress();
     this.effects = [];
     this.talk = null;
+    this.notice = null; // avviso del gioco sotto gli attrezzi
     // Finché non parte un ordine (startLevel o resume) non c'è niente in tavola.
     this.lvl = null;
     this.mode = 'level'; // 'level' (ordine della mappa), 'daily' (pizza del giorno), 'rush' (ora di punta)
@@ -185,6 +186,7 @@ export class Game {
     this.tool = null;
     this.guide = null;
     this.talk = null;
+    this.notice = null;
     this.tiles = new Map();
     this.grid = cells.map((row, r) => row.map((x, c) => this.makeTile(x, r, c)));
     this.genSpots();
@@ -296,7 +298,7 @@ export class Game {
   selectTool(name) {
     if (this.busy || this.over || this.mode === 'rush') return;
     if (this.tool === name) this.tool = null;
-    else if (this.progress.coins < TOOLS[name].cost) { this.say('Non hai abbastanza gettoni. Si guadagnano con le stelle!'); haptic('error'); sfx('bad'); return; }
+    else if (this.progress.coins < TOOLS[name].cost) { this.note('Non hai abbastanza gettoni: li guadagni con le stelle nuove.'); haptic('error'); sfx('bad'); return; }
     else { this.tool = name; this.sel = null; this.say(TOOLS[name].tip); }
     this.emit();
   }
@@ -703,8 +705,9 @@ export class Game {
         streak = dailyStreak(this.progress, this.day);
       } else {
         mini = bonusMini(this.lvlIdx, this.progress.unlocked);
+        const first = !this.progress.best[this.lvlIdx]; // al primo servizio non c'è un record da battere
         const res = recordWin(this.progress, this.lvlIdx, stars, this.score);
-        this.progress = res.progress; record = res.record; gained = res.gained;
+        this.progress = res.progress; record = res.record && !first; gained = res.gained;
       }
       const trophies = this.trophies();
       this.persist();
@@ -724,6 +727,14 @@ export class Game {
       this.modal = { type: 'lose', trophies };
       this.emit();
     }
+  }
+
+  // Avviso del gioco (non del cliente): va nella riga sotto gli attrezzi.
+  note(text) {
+    clearTimeout(this.noteTimer);
+    this.notice = text;
+    this.noteTimer = setTimeout(() => { this.notice = null; this.emit(); }, 2400);
+    this.emit();
   }
 
   say(text, face, hot) {

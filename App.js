@@ -21,9 +21,10 @@ import { initSound, setMuted, setMusic, playMusic, stopMusic } from './src/sound
 import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
-import { dailyStreak } from './src/progress';
+import { dailyStreak, dailyDone } from './src/progress';
 import { Icon } from './src/icons';
 import { Avatar } from './src/avatars';
+import { qty } from './src/words';
 
 export default function App() {
   return (
@@ -396,10 +397,10 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
               <Pizza size={Math.round(Math.max(layout.pizza, Math.min(layout.pizzaMax, layout.colW * 0.46, bottomH - 16)))} lvl={lvl} got={game.got} spots={game.spots} />
             </Animated.View>
             <View style={{ flex: 1, gap: 8 }}>
-              {/* Bonus (coltello e forchetta): pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
+              {/* Attrezzi (coltello e forchetta): pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
               <View style={styles.tools}>
-                <View style={styles.wallet} accessible accessibilityLabel={`${coins} gettoni`}>
-                  <Text style={styles.walletL}>Bonus</Text>
+                <View style={styles.wallet} accessible accessibilityLabel={qty(coins, 'gettone', 'gettoni')}>
+                  <Text style={styles.walletL}>Gettoni</Text>
                   <View style={styles.walletRow}><Icon name="coin" size={16} /><Text style={styles.coinsT}>{coins}</Text></View>
                 </View>
                 {Object.keys(TOOLS).map((k) => {
@@ -408,7 +409,7 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
                     <Pressable
                       key={k} onPress={() => game.selectTool(k)} hitSlop={4}
                       accessibilityRole="button" accessibilityState={{ selected: on, disabled: poor }}
-                      accessibilityLabel={`${tool.n}, costa ${tool.cost} gettoni. ${tool.tip}`}
+                      accessibilityLabel={`${tool.n}, costa ${qty(tool.cost, 'gettone', 'gettoni')}. ${tool.tip}`}
                       style={({ pressed }) => [styles.tool, on && styles.toolOn, poor && styles.toolPoor, pressed && styles.toolPressed]}
                     >
                       <Icon name={tool.icon} size={28} />
@@ -420,8 +421,8 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
                   );
                 })}
               </View>
-              <Text style={styles.tip}>
-                {game.tool ? TOOLS[game.tool].tip : 'Trascina un ingrediente su uno vicino, oppure toccane due.'}
+              <Text style={[styles.tip, game.notice && styles.notice]}>
+                {game.notice || (game.tool ? TOOLS[game.tool].tip : 'Trascina un ingrediente su uno vicino, oppure toccane due.')}
               </Text>
             </View>
           </View>
@@ -497,7 +498,9 @@ function GameModal({ game, onMap, onMini }) {
           ))}
         </View>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{lvl.moves} mosse</Text>.</Text>
-        {daily && <Text style={styles.small}>Oggi è uguale per tutti. Servila per tenere viva la serie: {dailyStreak(game.progress, game.day)} giorni.</Text>}
+        {daily && <Text style={styles.small}>{dailyDone(game.progress, game.day)
+          ? `Oggi l’hai già servita: puoi rigiocarla, ma gettoni e serie (${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}) li hai già presi.`
+          : `Oggi è uguale per tutti. Servila per tenere viva la serie: ${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}.`}</Text>}
         {game.mode === 'level' && game.lvlIdx === 0 && (
           <View style={styles.help}>
             <Help icon="hand">Allinea 3 ingredienti uguali per metterli sulla pizza.</Help>
@@ -507,7 +510,7 @@ function GameModal({ game, onMap, onMini }) {
         )}
         {game.mode === 'level' && game.lvlIdx === 1 && (
           <View style={styles.help}>
-            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>, e anche battere un record. Sotto la scacchiera li spendi nei bonus.</Help>
+            <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>, e anche battere un record. Sotto la scacchiera li spendi negli attrezzi.</Help>
             <Help icon="knife"><Text style={styles.strong}>Coltello</Text> (1 gettone): toglie un ingrediente.</Help>
             <Help icon="fork"><Text style={styles.strong}>Forchetta</Text> (2 gettoni): infilza una riga intera.</Help>
             <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>
@@ -515,8 +518,8 @@ function GameModal({ game, onMap, onMini }) {
         )}
         {lvl.make ? (
           <View style={styles.help}>
-            {lvl.make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{lvl.make.fire} Forni</Text>: fai 4 in fila.</Help> : null}
-            {lvl.make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{lvl.make.pala} Pale</Text>: fai 5 in fila, o a L/T.</Help> : null}
+            {lvl.make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.fire, 'Forno', 'Forni')}</Text>: fai 4 in fila.</Help> : null}
+            {lvl.make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.pala, 'Pala', 'Pale')}</Text>: fai 5 in fila, o a L/T.</Help> : null}
           </View>
         ) : null}
         {(lvl.flour || lvl.dough || lvl.coal) ? (
@@ -615,15 +618,19 @@ function GameModal({ game, onMap, onMini }) {
         <Text style={styles.quote}>“{lvl.lose}”</Text>
         <View style={styles.list}>
           {game.goals().filter((g) => g.left).map((g) => (
-            <View key={g.id} style={styles.chip}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>mancano {g.left}</Text></View>
+            <View key={g.id} style={styles.chip}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>{g.left === 1 ? 'manca' : 'mancano'} {g.left}</Text></View>
           ))}
         </View>
         <Won list={modal.trophies} />
+        <Text style={styles.small}>
+          {game.canAddLogs()
+            ? `Hai ${qty(game.progress.coins, 'gettone', 'gettoni')}. Con un po’ di legna il forno regge ancora ${LOGS.moves} mosse.`
+            : `La legna per ${LOGS.moves} mosse in più costa ${LOGS.cost} gettoni: li guadagni con le stelle nuove.`}
+        </Text>
         <View style={styles.btns}>
-          {game.canAddLogs() && <Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${LOGS.cost} gettoni)`} onPress={() => game.addLogs()} />}
+          {game.canAddLogs() && <Btn alt icon={LOGS.icon} label={`+${LOGS.moves} mosse (${qty(LOGS.cost, 'gettone', 'gettoni')})`} onPress={() => game.addLogs()} />}
           <Btn label="Riprova" onPress={() => game.retry()} />
         </View>
-        {game.canAddLogs() && <Text style={styles.small}>Hai {game.progress.coins} gettoni. Con un po’ di legna il forno regge ancora {LOGS.moves} mosse.</Text>}
         {toMap}
       </>
     );
@@ -709,7 +716,7 @@ const styles = StyleSheet.create({
   coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
   tool: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.woodLight, borderRadius: 12, borderWidth: 2, borderColor: C.woodEdge, borderBottomWidth: 4, borderBottomColor: '#4e2f1a' },
   toolOn: { backgroundColor: C.saffron, borderColor: '#fff', borderBottomColor: C.saffronDark },
-  toolPoor: { opacity: 0.45 },
+  toolPoor: { opacity: 0.35 },
   toolPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
   price: { position: 'absolute', right: -7, bottom: -7, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: C.wood, borderRadius: 999, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1.5, borderColor: C.saffron },
   priceOn: { backgroundColor: C.tomato },
@@ -725,6 +732,7 @@ const styles = StyleSheet.create({
   rewardItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   reward: { color: C.basilDark, fontFamily: F.display, fontSize: 17, textAlign: 'center' },
   tip: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 12, lineHeight: 16 },
+  notice: { color: C.saffron, fontFamily: F.bodyBold, opacity: 1 },
 
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
   card: { backgroundColor: C.cream, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: C.creamDark },

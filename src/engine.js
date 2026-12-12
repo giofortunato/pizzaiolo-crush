@@ -93,7 +93,7 @@ export class Game {
     return {
       mode: this.mode, day: this.day,
       lvlIdx: this.lvlIdx, score: this.score, moves: this.moves, extra: this.extra, got: { ...this.got }, nonnoCount: this.nonnoCount,
-      made: { ...this.made }, burn: this.burn,
+      made: { ...this.made }, burn: this.burn, bells: this.bells, sinceBell: this.sinceBell,
       grid: this.grid.map((row) => row.map(plainCell)),
     };
   }
@@ -241,6 +241,9 @@ export class Game {
     this.made = { ...cur.made };
     this.burn = cur.burn || 0;
     this.extra = cur.extra || 0;
+    // vecchi salvataggi senza il conto: vale almeno il campanello ancora in tavola
+    this.bells = Math.max(cur.bells || 0, countBells(this.grid));
+    this.sinceBell = cur.sinceBell || 0;
     this.nonnoCount = cur.nonnoCount || 0;
     this.isNew = false;
     this.modal = { type: 'resume' };
@@ -495,10 +498,9 @@ export class Game {
     if (this.mode !== 'rush' && !this.done()) await this.burnCoal();
     if (this.bellHit) {
       this.bellHit = false;
-      if (!this.done()) {
-        if (MINI_ON) return this.ring();
-        this.bellMoves();
-      }
+      if (this.done()) this.bellPoints();
+      else if (MINI_ON) return this.ring();
+      else this.bellMoves();
     } else this.maybeBell();
     await this.finishTurn();
   }
@@ -532,6 +534,14 @@ export class Game {
     this.extra += BELL_MOVES;
     haptic('success'); sfx('special');
     this.say(`+${BELL_MOVES} mosse!`);
+  }
+
+  // Il campanello che chiude l'ordine: le mosse non servono più, valgono punti (come le mosse avanzate).
+  bellPoints() {
+    const pts = BELL_MOVES * 50;
+    this.score += pts;
+    haptic('success'); sfx('special');
+    this.say(`Il +${BELL_MOVES} vale ${pts} punti!`);
   }
 
   // Campanello messo in fila (mini giochi accesi): si ferma tutto e parte un giro di mini gioco (finestra 'bell').

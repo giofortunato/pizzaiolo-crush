@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { View, Text, Pressable, Share, StyleSheet, Animated, Easing, AccessibilityInfo, AppState } from 'react-native';
+import { View, Text, Pressable, ScrollView, Share, StyleSheet, Animated, Easing, AccessibilityInfo, AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -252,7 +252,9 @@ function Root() {
 
   // Dalla mappa: un ordine, la pizza del giorno o l'ora di punta.
   // Se stavi già giocando proprio quello lo riprendi, altrimenti parte da capo.
-  const pick = (mode, i) => {
+  // Se l'ultima mossa sta ancora finendo (sei uscito a metà), si aspetta che la scacchiera sia ferma.
+  const pick = async (mode, i) => {
+    await game.idle();
     game.park(mode, i);
     if (mode === 'rush') game.startRush();
     else if (mode === 'daily') { if (!game.inProgress('daily')) game.startDaily(); }
@@ -486,7 +488,7 @@ function GameModal({ game, onMap, onMini }) {
   } else if (modal.type === 'start') {
     body = (
       <>
-        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
+        <Avatar id={lvl.face} size={layout.short ? 56 : 84} style={styles.bigIcon} />
         <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina una ${lvl.pizza}`}</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <View style={styles.list}>
@@ -632,7 +634,10 @@ function GameModal({ game, onMap, onMini }) {
   return (
     <Animated.View style={[styles.overlay, { opacity: v }]}>
       <Animated.View style={[styles.card, { maxWidth: layout.cardMax, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>
-        {body}
+        {/* Sui telefoni piccoli una finestra lunga (ordini con tanti ostacoli) scorre invece di uscire dallo schermo. */}
+        <ScrollView style={styles.cardScroll} contentContainerStyle={[styles.cardIn, layout.short && styles.cardInShort]} bounces={false} showsVerticalScrollIndicator={false}>
+          {body}
+        </ScrollView>
       </Animated.View>
     </Animated.View>
   );
@@ -722,7 +727,10 @@ const styles = StyleSheet.create({
   tip: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 12, lineHeight: 16 },
 
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
-  card: { backgroundColor: C.cream, borderRadius: 24, padding: 22, width: '100%', maxWidth: 360, borderBottomWidth: 6, borderBottomColor: C.creamDark },
+  card: { backgroundColor: C.cream, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: C.creamDark },
+  cardScroll: { flexGrow: 0 },
+  cardIn: { padding: 22 },
+  cardInShort: { padding: 16 },
   bigIcon: { alignSelf: 'center' },
   pauseIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 32, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center' },
   h2: { color: C.wood, fontFamily: F.display, fontSize: 24, textAlign: 'center', marginVertical: 4, lineHeight: 28 },

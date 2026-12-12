@@ -10,6 +10,7 @@ export function useLayout() {
   const boardW = Math.max(240, Math.min(colW - 12, wide ? 740 : 440, height - (wide ? 380 : 340)));
   return {
     width, height, wide, colW, boardW,
+    short: height < 700,            // telefoni bassi (iPhone SE): finestre più compatte
     pizza: wide ? 150 : 104,        // pizza sotto la scacchiera: almeno così, di più se c'è spazio
     pizzaMax: wide ? 230 : 180,
     pizzaFinal: wide ? 260 : 190,   // pizza nella finestra di vittoria

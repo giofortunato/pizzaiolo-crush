@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
 import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins } from './progress';
@@ -34,6 +34,15 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
   const today = dayKey();
   const daily = dailyLevel(today).lvl, dailyOk = dailyDone(p, today), streak = dailyStreak(p, today);
   const rushOpen = p.unlocked >= RUSH_UNLOCK;
+  // Si apre già scorsa sull'ordine da giocare (quello in corso, o il prossimo), una volta sola.
+  const target = resumable >= 0 ? resumable : p.unlocked;
+  const scroll = useRef(null), scrolled = useRef(false);
+  const onTarget = (e) => {
+    if (scrolled.current || !scroll.current) return;
+    scrolled.current = true;
+    const y = e.nativeEvent.layout.y;
+    if (y > 300) scroll.current.scrollTo({ y: y - 160, animated: false });
+  };
 
   return (
     <View style={styles.wrap}>
@@ -62,7 +71,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         <Pressable
           onPress={() => onPick('daily')} accessibilityRole="button"
           accessibilityLabel={`Pizza del giorno: ${daily.pizza}. ${dailyOk ? 'Già servita oggi' : 'Da servire'}. Serie di ${qty(streak, 'giorno', 'giorni')}`}
@@ -94,7 +103,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
           const label = `Ordine ${i + 1}, ${lvl.pizza}` + (open ? (stars ? `, ${stars} ${stars === 1 ? 'stella' : 'stelle'} su 3` : ', da servire') : ', chiuso') + (resumable === i ? ', in corso' : '');
           return (
             <Pressable
-              key={i} disabled={!open} onPress={() => onPick('level', i)}
+              key={i} disabled={!open} onPress={() => onPick('level', i)} onLayout={i === target ? onTarget : undefined}
               accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !open }}
               style={({ pressed }) => [styles.node, { width: nodeW }, next && styles.nodeNext, !open && styles.nodeLocked, pressed && styles.nodePressed]}
             >

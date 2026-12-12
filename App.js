@@ -275,7 +275,11 @@ function Root() {
         <View style={{ flex: 1, width: layout.colW }}>
           <Title
             layout={layout} game={game}
-            onPlay={() => setScreen(game.inProgress('level') || game.inProgress('daily') ? 'game' : 'map')}
+            onPlay={() => {
+              if (game.inProgress('level') || game.inProgress('daily')) setScreen('game');
+              else if (game.progress.unlocked === 0) pick('level', 0); // primo avvio: dritti al primo ordine
+              else setScreen('map');
+            }}
             onMap={() => setScreen('map')}
           />
         </View>

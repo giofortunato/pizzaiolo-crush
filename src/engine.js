@@ -7,7 +7,7 @@ import {
 } from './rules';
 import { pizzaSpots } from './spots';
 import { emptyProgress, recordWin, recordDaily, recordRush, recordMini, checkTrophies, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
-import { bonusMini, quickMoves, BELL_EVERY, BELL_MAX, MINI_UNLOCK, KINDS } from './minigames';
+import { bonusMini, quickMoves, BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_ON, MINI_UNLOCK, KINDS } from './minigames';
 import { sfx, playMusic, stopMusic } from './sound';
 import { haptic } from './haptic';
 import { motion } from './motion';
@@ -41,6 +41,7 @@ export class Game {
     this.got = {};
     this.made = {}; // Forni e Pale creati in questo ordine
     this.burn = 0;  // mosse di fila senza togliere carbone
+    this.extra = 0; // mosse regalate (Legna, campanello): non contano per stelle e bonus
     this.spots = {};
     this.tiles = new Map();
     this.grid = [];
@@ -48,6 +49,8 @@ export class Game {
     this.over = true;
     this.busy = false;
     this.sel = null;
+    // Partita lasciata a metà mentre se ne apre un'altra (vedi park): resta salvata finché non inforni la nuova.
+    this.parked = null;
   }
 
   emit() { this.onChange(); }
@@ -67,7 +70,7 @@ export class Game {
   snapshot() {
     return {
       mode: this.mode, day: this.day,
-      lvlIdx: this.lvlIdx, score: this.score, moves: this.moves, got: { ...this.got }, nonnoCount: this.nonnoCount,
+      lvlIdx: this.lvlIdx, score: this.score, moves: this.moves, extra: this.extra, got: { ...this.got }, nonnoCount: this.nonnoCount,
       made: { ...this.made }, burn: this.burn,
       grid: this.grid.map((row) => row.map(plainCell)),
     };
@@ -76,7 +79,16 @@ export class Game {
   // Scrive progressi e partita in corso. Si chiama solo a scacchiera ferma, quindi la griglia è completa.
   persist() {
     // L'ora di punta non si riprende: è una corsa contro il tempo.
-    this.onSave({ ...this.progress, current: this.over || this.mode === 'rush' ? null : this.snapshot() });
+    // Se un'altra partita è parcheggiata (ora di punta, o ordine nuovo non ancora infornato), si salva quella.
+    this.onSave({ ...this.progress, current: this.over || this.mode === 'rush' ? this.parked : this.snapshot() });
+  }
+
+  // Dalla mappa si apre un'altra partita mentre una è a metà: la si mette da parte. Torna in tavola
+  // se esci dalla finestra di inizio senza infornare, o finita l'ora di punta; si perde solo infornando un altro ordine.
+  park(mode, idx = 0) {
+    if (this.parked || mode === 'rush' && this.mode === 'rush') return;
+    if (this.inProgress('level') && !(mode === 'level' && idx === this.lvlIdx)) this.parked = this.snapshot();
+    else if (this.inProgress('daily') && mode !== 'daily') this.parked = this.snapshot();
   }
 
   // C'è un ordine iniziato e non ancora finito?
@@ -90,6 +102,13 @@ export class Game {
     stopMusic();
     this.tool = null;
     if (this.mode === 'rush') { this.stopClock(); this.lvl = null; this.modal = null; this.over = true; }
+    // Partita parcheggiata: torna in tavola (ora di punta finita o lasciata, ordine nuovo non infornato).
+    if (this.parked && (this.mode === 'rush' || (this.over && this.modal && this.modal.type === 'start'))) {
+      const cur = this.parked;
+      this.parked = null;
+      this.resume(cur);
+      return;
+    }
     this.emit();
   }
 
@@ -124,6 +143,7 @@ export class Game {
     this.stopClock();
     stopMusic();
     this.progress = emptyProgress();
+    this.parked = null;
     this.lvl = null; this.modal = null; this.over = true;
     this.persist();
     this.emit();
@@ -158,6 +178,7 @@ export class Game {
     this.made = {};
     this.burn = 0;
     this.nonnoCount = 0;
+    this.extra = 0;
     this.isNew = true; // conta come partita giocata quando si inforna
     this.modal = { type: 'start' };
     this.emit();
@@ -195,6 +216,7 @@ export class Game {
     this.got = { ...cur.got };
     this.made = { ...cur.made };
     this.burn = cur.burn || 0;
+    this.extra = cur.extra || 0;
     this.nonnoCount = cur.nonnoCount || 0;
     this.isNew = false;
     this.modal = { type: 'resume' };
@@ -202,6 +224,7 @@ export class Game {
   }
 
   begin() {
+    if (this.mode !== 'rush') this.parked = null; // infornando un altro ordine, quello parcheggiato si perde
     this.modal = null;
     this.over = false;
     // Partita nuova (anche "Riprova"): la musica riparte da capo.
@@ -278,6 +301,7 @@ export class Game {
     if (!this.modal || this.modal.type !== 'lose' || !this.canAddLogs()) return;
     this.spend(LOGS.cost);
     this.moves += LOGS.moves;
+    this.extra += LOGS.moves;
     this.modal = null;
     this.over = false;
     playMusic(this.lvl.mood);
@@ -447,7 +471,10 @@ export class Game {
     if (this.mode !== 'rush' && !this.done()) await this.burnCoal();
     if (this.bellHit) {
       this.bellHit = false;
-      if (!this.done()) return this.ring();
+      if (!this.done()) {
+        if (MINI_ON) return this.ring();
+        this.bellMoves();
+      }
     } else this.maybeBell();
     await this.finishTurn();
   }
@@ -472,10 +499,18 @@ export class Game {
     this.sinceBell = 0;
     this.bounce(x);
     sfx('special');
-    this.say('Un campanello! Mettilo in fila per un mini gioco.');
+    this.say(MINI_ON ? 'Un campanello! Mettilo in fila per un mini gioco.' : `Un +${BELL_MOVES}! Mettilo in fila per avere ${BELL_MOVES} mosse in più.`);
   }
 
-  // Campanello messo in fila: si ferma tutto e parte un giro di mini gioco (finestra 'bell').
+  // Campanello messo in fila, mini giochi spenti: mosse in più subito, senza fermare la partita.
+  bellMoves() {
+    this.moves += BELL_MOVES;
+    this.extra += BELL_MOVES;
+    haptic('success'); sfx('special');
+    this.say(`+${BELL_MOVES} mosse!`);
+  }
+
+  // Campanello messo in fila (mini giochi accesi): si ferma tutto e parte un giro di mini gioco (finestra 'bell').
   ring() {
     const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
     this.clearHint();
@@ -491,6 +526,7 @@ export class Game {
     if (!this.modal || this.modal.type !== 'bell') return;
     const add = quickMoves(this.modal.kind, points);
     this.moves += add;
+    this.extra += add;
     this.modal = null;
     playMusic(this.lvl.mood, false, true);
     this.say(add ? `Bravo! +${add} ${add === 1 ? 'mossa' : 'mosse'}` : 'Peccato, niente mosse in più.');
@@ -604,7 +640,9 @@ export class Game {
   goals() { return this.mode === 'rush' || !this.lvl ? [] : goalsOf(this.lvl, this.got, this.made, this.grid); }
   done() { return this.mode !== 'rush' && goalsDone(this.goals()); }
 
-  stars() { return starsFor(this.moves, this.startMoves); }
+  // Mosse avanzate "guadagnate": quelle regalate da Legna e campanello non valgono stelle né bonus.
+  earned() { return Math.max(0, this.moves - this.extra); }
+  stars() { return starsFor(this.earned(), this.startMoves); }
 
   // Traguardi raggiunti con questa partita: gettoni subito, da mostrare nella finestra finale.
   trophies() {
@@ -631,7 +669,7 @@ export class Game {
       this.emit();
     } else if (this.done()) {
       this.over = true;
-      const bonus = this.moves * 50;
+      const bonus = this.earned() * 50;
       this.score += bonus;
       const stars = this.stars();
       let record = false, gained = 0, streak = 0, mini = null;
@@ -681,6 +719,6 @@ export class Game {
 
   shareText() {
     if (this.mode === 'rush') return `🍕 Pizzaiolo Pazzo — Ora di punta: ${this.score} punti in ${RUSH_SECONDS} secondi!`;
-    return `🍕 Pizzaiolo Pazzo — ${this.lvl.pizza} servita in ${this.startMoves - this.moves} mosse ${'⭐'.repeat(this.stars())} (${this.score} pt)`;
+    return `🍕 Pizzaiolo Pazzo — ${this.lvl.pizza} servita in ${this.startMoves + this.extra - this.moves} mosse ${'⭐'.repeat(this.stars())} (${this.score} pt)`;
   }
 }

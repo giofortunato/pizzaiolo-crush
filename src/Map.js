@@ -90,7 +90,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
         {Array.from({ length: count }, (_, i) => {
           const lvl = levelFor(i);
           const open = i <= p.unlocked, next = i === p.unlocked, stars = p.stars[i] || 0;
-          const label = `Ordine ${i + 1}, ${lvl.pizza}` + (open ? (stars ? `, ${stars} stelle su 3` : ', da servire') : ', chiuso');
+          const label = `Ordine ${i + 1}, ${lvl.pizza}` + (open ? (stars ? `, ${stars} ${stars === 1 ? 'stella' : 'stelle'} su 3` : ', da servire') : ', chiuso') + (resumable === i ? ', in corso' : '');
           return (
             <Pressable
               key={i} disabled={!open} onPress={() => onPick('level', i)}
@@ -118,7 +118,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
               hitSlop={8} accessibilityRole="button" style={styles.reset}
             >
               <Text style={[styles.resetT, confirm && styles.resetHot]}>
-                {confirm ? 'Sicuro? Tocca ancora per cancellare stelle e record' : 'Ricomincia da capo'}
+                {confirm ? 'Sicuro? Si perdono stelle, record, gettoni e traguardi. Tocca ancora per cancellare.' : 'Cancella tutti i progressi'}
               </Text>
             </Pressable>
           )}
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
   play: { color: '#fff', fontFamily: F.display, fontSize: 14, backgroundColor: C.tomato, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, marginTop: 2, overflow: 'hidden' },
   badge: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 10, marginTop: 1 },
 
-  footer: { width: '100%', alignItems: 'center', gap: 4, marginTop: 6 },
+  footer: { width: '100%', alignItems: 'center', gap: 4, marginTop: 6, paddingBottom: 32 },
   reset: { padding: 6 },
-  resetT: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 13, textDecorationLine: 'underline' },
+  resetT: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 13, textDecorationLine: 'underline', textAlign: 'center' },
   resetHot: { color: C.saffron, opacity: 1, fontFamily: F.bodyBold },
 });

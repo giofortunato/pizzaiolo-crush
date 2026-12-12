@@ -69,8 +69,8 @@ export default function Book({ game, onBack, cols = 3 }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Torna alla mappa" style={styles.back}>
-          <Text style={styles.backT}>‹ Mappa</Text>
+        <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Torna agli ordini" style={styles.back}>
+          <Text style={styles.backT}>‹ Ordini</Text>
         </Pressable>
         <Text style={styles.h1}>Ricettario</Text>
         <View style={{ width: 70 }} />

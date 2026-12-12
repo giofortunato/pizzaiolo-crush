@@ -70,7 +70,7 @@ export default function Title({ layout, game, onPlay, onMap }) {
         </Pressable>
         {resume && (
           <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" style={styles.link}>
-            <Text style={styles.linkT}>Mappa degli ordini</Text>
+            <Text style={styles.linkT}>Tutti gli ordini</Text>
           </Pressable>
         )}
       </View>

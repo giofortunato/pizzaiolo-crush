@@ -11,8 +11,11 @@
 // (a turno, nell'ordine di KINDS), e durante la partita il campanello ne fa partire un giro veloce (vedi QUICK).
 import { T } from './data.js';
 
+// Mini giochi spenti: niente bonus a fine ordine, e il campanello dà subito BELL_MOVES mosse.
+// Il codice resta: con MINI_ON = true tornano bonus e giro veloce del campanello.
+export const MINI_ON = false;
 export const MINI_EVERY = 5;
-export const MINI_UNLOCK = 5; // il campanello compare dopo il primo bonus
+export const MINI_UNLOCK = 5; // il campanello compare dopo il quinto ordine
 
 export const MINIS = {
   oven: { name: 'Sforna al punto giusto', icon: 'fire', max: 10, stars: [3, 6, 9] },
@@ -27,8 +30,8 @@ export const miniStars = (kind, points) => MINIS[kind].stars.filter((s) => point
 
 // Ordine `idx` appena servito: se è la prima volta e chiude un gruppo di MINI_EVERY, tocca un mini gioco bonus.
 // I bonus vanno a turno: forno, comanda, prendi al volo, fai girare, e poi da capo.
-export function bonusMini(idx, unlockedBefore) {
-  if (idx < unlockedBefore || (idx + 1) % MINI_EVERY) return null;
+export function bonusMini(idx, unlockedBefore, on = MINI_ON) {
+  if (!on || idx < unlockedBefore || (idx + 1) % MINI_EVERY) return null;
   return KINDS[((idx + 1) / MINI_EVERY - 1) % KINDS.length];
 }
 
@@ -38,6 +41,7 @@ export function bonusMini(idx, unlockedBefore) {
 // e solo per chi ha già visto i mini giochi (dopo MINI_UNLOCK ordini).
 export const BELL_EVERY = 5;
 export const BELL_MAX = 2;
+export const BELL_MOVES = 2; // mosse in più del campanello quando i mini giochi sono spenti
 
 // Giro veloce di ogni gioco: da che livello parte (`level`), quanti giri (`total`, per prendi al volo i ms)
 // e quanti punti servono per 1 e per 2 mosse in più (`moves`).

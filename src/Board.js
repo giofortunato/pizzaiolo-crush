@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { View, Animated, PanResponder, StyleSheet } from 'react-native';
+import { View, Text, Animated, PanResponder, StyleSheet } from 'react-native';
 import { N, BOMB, DOUGH, COAL } from './data';
 import { Icon } from './icons';
 import { C, F } from './theme';
 import { motion } from './motion';
+import { BELL_MOVES } from './minigames';
 
 export const PAD = 3;
 
@@ -33,7 +34,12 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, selected })
       {lock && <View style={[styles.flour, { borderRadius: size * 0.2 }]} />}
       {sp === 'row' && <View style={[styles.stripe, { left: '10%', right: '10%', bottom: '7%', height: '12%' }]} />}
       {sp === 'col' && <View style={[styles.stripe, { top: '10%', bottom: '10%', right: '7%', width: '12%' }]} />}
-      {bell && <View style={[styles.bell, { width: size * 0.5, height: size * 0.5, borderRadius: size * 0.25 }]}><Icon name="bell" size={size * 0.4} /></View>}
+      {/* Campanello: dice subito quante mosse regala. */}
+      {bell && (
+        <View style={[styles.bell, { minWidth: size * 0.62, height: size * 0.44, borderRadius: size * 0.22 }]}>
+          <Text style={[styles.bellT, { fontSize: Math.max(11, size * 0.3) }]} allowFontScaling={false}>+{BELL_MOVES}</Text>
+        </View>
+      )}
     </Animated.View>
   );
 });
@@ -162,7 +168,8 @@ const styles = StyleSheet.create({
   flour: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.62)', borderWidth: 2, borderColor: '#fff', borderStyle: 'dashed' },
   // Campanello: tessera bordata d'oro con il campanello nell'angolo.
   bellTile: { borderWidth: 3, borderColor: C.saffron, borderTopColor: C.saffron, borderBottomColor: C.saffronDark },
-  bell: { position: 'absolute', right: -3, top: -3, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  bell: { position: 'absolute', right: -5, top: -5, paddingHorizontal: 3, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  bellT: { color: '#fff', fontFamily: F.display, includeFontPadding: false },
   hand: { position: 'absolute', left: 0, top: 0, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   stripe: { position: 'absolute', backgroundColor: C.tomato, borderRadius: 3, borderWidth: 2, borderColor: C.saffron, borderStyle: 'dashed' },
   beam: { position: 'absolute', backgroundColor: '#ffb347', borderRadius: 8, shadowColor: '#ff7a3d', shadowOpacity: 1, shadowRadius: 10 },

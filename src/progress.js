@@ -55,6 +55,15 @@ export function dailyLevel(key) {
 }
 
 export const dailyDone = (p, key) => p.daily.last === key;
+
+// Quanto manca alla prossima pizza del giorno (mezzanotte locale), detto per bene: "5 h 20 min", "12 min", "meno di un minuto".
+export function untilTomorrow(d = new Date()) {
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  const min = Math.floor((next - d) / 60000);
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+  return m > 0 ? `${m} min` : 'meno di un minuto';
+}
 // Serie in corso: vale anche se oggi non hai ancora giocato ma ieri sì.
 export function dailyStreak(p, key) {
   if (!p.daily.last) return 0;

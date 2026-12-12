@@ -6,6 +6,7 @@ import { C, F } from './theme';
 import { CREDITS } from './music';
 import { Icon } from './icons';
 import { Avatar } from './avatars';
+import { qty } from './words';
 
 const RUSH_UNLOCK = 3; // l'ora di punta si apre dopo tre ordini serviti
 
@@ -45,10 +46,10 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
       </View>
 
       <View style={styles.bar}>
-        <View style={styles.coins} accessible accessibilityLabel={`${p.coins} gettoni`}>
+        <View style={styles.coins} accessible accessibilityLabel={qty(p.coins, 'gettone', 'gettoni')}>
           <Icon name="coin" size={18} style={{ alignSelf: 'center' }} />
           <Text style={styles.coinsT}>{p.coins}</Text>
-          <Text style={styles.coinsL}>gettoni</Text>
+          <Text style={styles.coinsL}>{p.coins === 1 ? 'gettone' : 'gettoni'}</Text>
         </View>
         <Pressable onPress={onBook} hitSlop={6} accessibilityRole="button" accessibilityLabel="Ricettario e traguardi" style={styles.bookBtn}>
           <Icon name="book" size={22} />
@@ -64,15 +65,15 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         <Pressable
           onPress={() => onPick('daily')} accessibilityRole="button"
-          accessibilityLabel={`Pizza del giorno: ${daily.pizza}. ${dailyOk ? 'Già servita oggi' : 'Da servire'}. Serie di ${streak} giorni`}
+          accessibilityLabel={`Pizza del giorno: ${daily.pizza}. ${dailyOk ? 'Già servita oggi' : 'Da servire'}. Serie di ${qty(streak, 'giorno', 'giorni')}`}
           style={({ pressed }) => [styles.special, dailyOk && styles.specialDone, pressed && styles.nodePressed]}
         >
           <Icon name="calendar" size={34} />
           <View style={{ flex: 1 }}>
             <Text style={styles.specialT}>Pizza del giorno: {daily.pizza}</Text>
             <Text style={styles.specialS}>
-              {dailyOk ? 'Servita! Torna domani.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${dailyCoins(streak + 1)} gettoni.`}
-              {streak > 0 ? ` Serie: ${streak} ${streak === 1 ? 'giorno' : 'giorni'}.` : ''}
+              {dailyOk ? 'Servita! Puoi rigiocarla, domani ne arriva un’altra.' : game.inProgress('daily') ? 'In corso: tocca per riprendere.' : `Uguale per tutti, vale ${dailyCoins(streak + 1)} gettoni.`}
+              {streak > 0 ? ` Serie: ${qty(streak, 'giorno', 'giorni')}.` : ''}
             </Text>
           </View>
         </Pressable>

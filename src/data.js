@@ -242,7 +242,7 @@ export const LOGS = { icon: 'logs', cost: 3, moves: 5 };
 export const RUSH_SECONDS = 60;
 export const RUSH = {
   pizza: 'Ora di punta', mood: 'piccante', face: 'timer', who: 'tutti', types: [0, 1, 2, 3, 4, 5], need: {}, moves: 1, rush: true,
-  hi: 'Sala piena! Più file fai, più punti prendi.',
+  hi: 'Più file fai, più punti prendi.',
 };
 
 export const NONNO = [

@@ -319,3 +319,10 @@ test('goalsOf: ingredienti, impasto da cuocere, Forni e Pale', () => {
   assert.equal(goalsDone(goals), true);
   assert.equal(goalsDone(goalsOf({ need: { 0: 3 } }, { 0: 2 }, {}, g)), false);
 });
+
+test('qty: singolare e plurale', async () => {
+  const { qty } = await import('../src/words.js');
+  assert.equal(qty(1, 'gettone', 'gettoni'), '1 gettone');
+  assert.equal(qty(0, 'gettone', 'gettoni'), '0 gettoni');
+  assert.equal(qty(3, 'Pala', 'Pale'), '3 Pale');
+});

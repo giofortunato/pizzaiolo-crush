@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, StyleSheet, Animated, Easing } from 'react-native';
-import { Game } from './engine';
-import { levelFor } from './data';
-import Pizza from './Pizza';
+import { View, Text, Pressable, ActivityIndicator, StyleSheet, Animated, Image } from 'react-native';
 import { C, F } from './theme';
-import { motion } from './motion';
 import { CREDITS } from './music';
 import { Icon } from './icons';
 
@@ -19,45 +15,29 @@ export function Loading() {
   );
 }
 
-// Pizza da vetrina: una Capricciosa completa, con gli ingredienti messi come in partita.
-function useShowPizza() {
-  return useState(() => {
-    const g = new Game();
-    g.lvlIdx = 4;
-    g.lvl = levelFor(4);
-    g.genSpots();
-    return { lvl: g.lvl, spots: g.spots, got: { ...g.lvl.need } };
-  })[0];
-}
+const LOGO = require('../assets/brand/pizzaiolo-logo.png');
+const LOGO_RATIO = 1024 / 1180;
 
-// Schermata iniziale: titolo, pizza che gira piano, pulsante per giocare.
+// Schermata iniziale: logo con il pizzaiolo, pulsante per giocare.
 export default function Title({ layout, game, onPlay, onMap }) {
-  const show = useShowPizza();
-  const spin = useState(() => new Animated.Value(0))[0];
   const enter = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(enter, { toValue: 1, speed: 10, bounciness: 8, useNativeDriver: true }).start();
-    if (motion.reduce) return;
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 40000, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [spin, enter]);
+  }, [enter]);
 
   // Un ordine lasciato a metà si riprende dal pulsante grande.
   const resume = game.inProgress('level') || game.inProgress('daily');
-  const size = Math.min(layout.width * (layout.wide ? 0.5 : 0.72), layout.height * 0.4, 380);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const logoH = Math.min(layout.height * 0.55, (layout.width - 32) / LOGO_RATIO, 560);
   const big = layout.wide;
 
   return (
     <View style={styles.wrap}>
       <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
-        <Text style={[styles.title, big && styles.titleBig]} accessibilityRole="header">Pizzaiolo{'\n'}Pazzo</Text>
+        <Image
+          source={LOGO} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Pizzaiolo Pazzo"
+          style={{ height: logoH, width: logoH * LOGO_RATIO }}
+        />
         <Text style={[styles.tag, big && styles.tagBig]}>Allinea gli ingredienti, servi i clienti.</Text>
-      </Animated.View>
-
-      <Animated.View style={{ transform: [{ rotate }] }} accessible accessibilityLabel="Una pizza capricciosa">
-        <Pizza size={size} lvl={show.lvl} got={show.got} spots={show.spots} seed={4} final />
       </Animated.View>
 
       <View style={styles.btns}>
@@ -85,9 +65,7 @@ const styles = StyleSheet.create({
   loadingT: { color: C.cream, fontSize: 16, opacity: 0.8 },
 
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingHorizontal: 16, paddingVertical: 12 },
-  title: { color: C.cream, fontFamily: F.display, fontSize: 52, lineHeight: 54, textAlign: 'center', textShadowColor: C.tomatoDark, textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 0 },
-  titleBig: { fontSize: 84, lineHeight: 86 },
-  tag: { color: C.saffron, fontFamily: F.bodyBold, fontSize: 15, marginTop: 10, textAlign: 'center' },
+  tag: { color: C.saffron, fontFamily: F.bodyBold, fontSize: 15, marginTop: 4, textAlign: 'center' },
   tagBig: { fontSize: 20 },
   btns: { alignItems: 'center', gap: 6 },
   play: { backgroundColor: C.tomato, borderRadius: 22, paddingHorizontal: 54, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 6, borderBottomColor: C.tomatoDark, minWidth: 220 },

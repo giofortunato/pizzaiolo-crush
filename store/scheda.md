@@ -13,7 +13,8 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 | Lingua principale | Italiano |
 | Privacy policy | https://pizzaiolo-pazzo.expo.app/privacy.html |
 | Sito di supporto | https://pizzaiolo-pazzo.expo.app/privacy.html (in fondo ci sono i contatti) |
-| Email di contatto | pizzaiolo.pazzo@icloud.com |
+| Email di contatto (scheda del gioco) | pizzaiolo.pazzo@icloud.com |
+| Email pubblica del profilo sviluppatore Google | giofortunato.app@icloud.com (vale per tutte le app) |
 | Copyright | © 2026 Giovanni Fortunato |
 
 ## App Store (iPhone e iPad)

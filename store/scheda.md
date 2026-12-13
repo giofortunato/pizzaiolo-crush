@@ -1,0 +1,91 @@
+# Pizzaiolo Pazzo: schede degli store
+
+Testi da copiare in App Store Connect e Google Play Console. I limiti di caratteri sono quelli degli store.
+
+## Dati fissi
+
+| Campo | Valore |
+|---|---|
+| Nome (max 30) | Pizzaiolo Pazzo |
+| ID app (iOS e Android) | `com.giofortunato.pizzaiolopazzo` |
+| Categoria | Giochi › Rompicapo (secondaria: Casual) |
+| Prezzo | Gratis, senza pubblicità e senza acquisti in-app |
+| Lingua principale | Italiano |
+| Privacy policy | https://pizzaiolo-pazzo.expo.app/privacy.html |
+| Sito di supporto | https://pizzaiolo-pazzo.expo.app/privacy.html (in fondo ci sono i contatti) |
+| Email di contatto | pizzaiolo.pazzo@icloud.com |
+| Copyright | © 2026 Giovanni Fortunato |
+
+## App Store (iPhone e iPad)
+
+**Sottotitolo** (max 30): `Puzzle match-3 tra le pizze`
+
+**Testo promozionale** (max 170, si cambia senza nuova versione):
+> Ogni giorno una pizza nuova, uguale per tutti. Servila per tenere viva la serie e guadagnare gettoni!
+
+**Parole chiave** (max 100, separate da virgola, senza spazi):
+`pizza,pizzeria,match 3,tris,rompicapo,puzzle,cucina,ingredienti,napoli,forno,ordini,combinazioni`
+
+**Descrizione** (max 4000):
+
+> Il forno è caldo e la sala è piena: tocca a te!
+>
+> Pizzaiolo Pazzo è un rompicapo "metti tre in fila" ambientato in pizzeria. Scambia gli ingredienti sul tagliere, allineane tre uguali e mettili sulla pizza prima di finire le mosse. Ogni cliente vuole la sua: Marco una Margherita semplice semplice, Zia Rosa una Parmigiana con le melanzane fritte, lo Chef stellato la pizza più difficile di tutte.
+>
+> COME SI GIOCA
+> • Allinea 3 ingredienti uguali per metterli sulla pizza.
+> • 4 in fila accendono il Forno, che brucia una riga o una colonna.
+> • 5 in fila, o a L e a T, preparano la Pala, che prende tutti gli ingredienti di un tipo.
+> • Scambia due speciali tra loro per un effetto doppio.
+>
+> 30 ORDINI, E POI SI RICOMINCIA PIÙ DIFFICILE
+> Farina che blocca gli ingredienti, impasto da cuocere, carbone che si allarga se non lo togli: ogni ordine ha la sua sfida. Fino a 3 stelle per pizza, e un nuovo giro più difficile quando li hai serviti tutti.
+>
+> OGNI GIORNO
+> • Pizza del giorno: uguale per tutti, vale gettoni e allunga la serie.
+> • Ora di punta: 60 secondi per fare più punti che puoi.
+> • 13 traguardi da raggiungere e un ricettario da completare.
+>
+> GETTONI E ATTREZZI
+> Le stelle nuove valgono gettoni. Spendili per il Coltello, la Forchetta o un po' di legna per avere 5 mosse in più.
+>
+> SENZA PENSIERI
+> Niente pubblicità, niente acquisti, niente account. Si gioca anche offline e i progressi restano sul tuo dispositivo.
+
+**Novità della versione 1.0:** `Prima versione: buon appetito!`
+
+## Google Play
+
+**Descrizione breve** (max 80): `Rompicapo match-3 in pizzeria: allinea gli ingredienti e servi ogni cliente.`
+
+**Descrizione completa** (max 4000): la stessa dell'App Store.
+
+## Questionari
+
+**Privacy di App Store ("etichetta nutrizionale"):** "Dati non raccolti". Il gioco non raccoglie nulla: salvataggi e impostazioni restano sul dispositivo.
+
+**Google Play, sicurezza dei dati:**
+- L'app raccoglie o condivide dati utente? **No.**
+- Dati crittografati in transito: non applicabile (nessun dato raccolto).
+- Richiesta di eliminazione dati: non applicabile.
+
+**Classificazione per età:**
+- Apple: nessuna violenza, nessun contenuto per adulti, niente gioco d'azzardo né contatti con sconosciuti → **4+**.
+- Google (questionario IARC), categoria "Gioco": tutte le risposte "No" → **PEGI 3**.
+- Pubblicità: **No**. Acquisti in-app: **No**.
+- Pubblico di destinazione su Google Play: scegliere **13 anni in su** evita il programma "Famiglie" e i suoi requisiti aggiuntivi. Il gioco resta comunque adatto a tutti.
+
+**Esportazione e crittografia (Apple):** l'app non usa crittografia propria. È già dichiarato in `app.json` (`ITSAppUsesNonExemptEncryption: false`), quindi la domanda non comparirà a ogni build.
+
+## Crediti delle musiche
+
+Sono già nel gioco, in fondo alla schermata Ordini, e nel README. Le tracce Pixabay si possono usare in un'app commerciale e gratuita. Per le tracce CC BY 4.0 di Sascha Ende basta il credito.
+
+## Immagini
+
+Gli screenshot sono in `store/screenshot/`:
+- iPhone 6,9": 1320×2868
+- iPad 13": 2064×2752
+- Android: 1080×1920
+
+L'icona dell'app è `assets/icon.png`, 1024×1024. L'immagine in evidenza per Google Play (1024×500) è `store/grafica-play-1024x500.png`.

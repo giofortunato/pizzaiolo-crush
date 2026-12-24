@@ -2,6 +2,7 @@
 //
 //   npm run art            tutte
 //   npm run art -- tomato  solo quelle il cui nome contiene "tomato"
+//   npm run art -- web     nessuna: rifà soltanto i file per il browser (public/art)
 //
 // Serve Google Chrome (o CHROME=/percorso/del/browser): disegna lui, senza finestra; qui si comprime e si scrive.
 // - scripts/art/drawings/*.svg  disegni piatti con contorno, griglia 100×100: per cambiare un ingrediente si ritocca il suo
@@ -9,6 +10,7 @@
 // PNG a tavolozza e JPEG: si vedono ovunque (iPhone, Android, web) e pesano poco.
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -49,6 +51,47 @@ add('scene/oven', 'Fire.oven({ dpr: 2.5 })', { jpg: 0.82 });
 sprite('scene/majolica', 'Materials.majolica()', 132, '{ alpha: 0 }');
 for (const [id, w, h, seed, tongues] of [['left', 150, 176, 3, 0.85], ['right', 150, 176, 8, 0.85], ['low', 260, 92, 14, 2.4]]) for (const f of [0, 1]) add(`scene/fire-${id}${f}`, `Fire.flame(${w}, ${h}, { seed: ${seed}, t: ${f * 0.45}, tongues: ${tongues}, dpr: 2 })`, { colors: 64 });
 
+// Il browser non riceve queste immagini una per una: oltre cento richieste insieme e il server del sito ne rifiuta una parte
+// (errore 429). Le riceve in pochi file, che ne contengono tante di seguito, nell'ordine in cui servono: su una rete lenta
+// chi apre il gioco per la prima volta aspetta solo i primi tre. Li apre src/preload.web.js.
+const PACKS = {
+  attesa: /\/pizza$/, // mentre si carica
+  titolo: /^scene\/(?!table)|\/calendar$/, // schermata iniziale
+  inizio: /^board\/(?!dough|coal|flour)|^pizza\/raw$|\/(tomato|mozzarella|basil|mushroom|olives|knife|fork|coin|fire|pala)$|^small\/(star|starEmpty|book|lock|timer|flour|dough|coal)$/, // prima partita e Ordini
+  disegni: /^(big|small)\//, // gli altri ingredienti e oggetti
+  resto: /./,
+};
+
+const fileOf = (j) => `${j.name}.${j.jpg ? 'jpg' : 'png'}`;
+
+// Scrive un elenco delle immagini per l'app: `value` dice cosa mettere accanto a ogni nome.
+async function register(file, head, value) {
+  const groups = {};
+  for (const j of jobs) { const [dir, name] = j.name.split('/'); (groups[dir] ||= []).push(`  '${name}': ${value(j)},`.replace(/^  '([\w$]+)':/, '  $1:')); }
+  await writeFile(join(HERE, '..', 'src', file), `// Scritto da scripts/make-art.mjs (npm run art): non modificarlo a mano.\n${head}\n${Object.entries(groups).map(([k, v]) => `export const ${k} = {\n${v.join('\n')}\n};\n`).join('')}`);
+}
+
+async function packWeb() {
+  const dir = join(HERE, '..', 'public', 'art'), names = Object.keys(PACKS), parts = names.map(() => []), sizes = names.map(() => 0), place = new Map();
+  for (const j of jobs) {
+    const n = names.findIndex((k) => PACKS[k].test(j.name)), data = await readFile(join(OUT, fileOf(j)));
+    place.set(j, `[${n}, ${sizes[n]}, ${sizes[n] += data.length}]`);
+    parts[n].push(data);
+  }
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  // L'impronta nel nome: se cambia un'immagine cambia il file, e il browser non tiene quello vecchio.
+  const urls = await Promise.all(names.map(async (name, n) => {
+    const all = Buffer.concat(parts[n]), file = `${name}-${createHash('sha256').update(all).digest('hex').slice(0, 12)}.pack`;
+    await writeFile(join(dir, file), all);
+    return `/art/${file}`;
+  }));
+  await register('art.web.js', `// Dove sta ogni immagine nei file per il browser: [file, inizio, fine].\nexport const packs = [\n${urls.map((u) => `  '${u}',\n`).join('')}];`, (j) => place.get(j));
+  return `Per il browser: ${names.map((k, n) => `${k} ${kb(sizes[n])}`).join(', ')}.`;
+}
+
+const kb = (n) => Math.round(n / 1024) + ' kB';
+
 async function browser() {
   const profile = await mkdtemp(join(tmpdir(), 'art-'));
   const p = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -69,7 +112,15 @@ async function browser() {
 }
 
 async function main() {
-  const only = process.argv.slice(2), todo = jobs.filter((j) => !only.length || only.some((o) => j.name.includes(o))), start = Date.now();
+  const only = process.argv.slice(2), todo = jobs.filter((j) => !only.length || only.some((o) => j.name.includes(o)));
+  if (todo.length) await paint(todo);
+  // Metro vuole ogni `require` scritto per esteso.
+  if (!only.length) await register('art.js', '// `big` e `small` sono gli stessi disegni in due misure: sceglie Icon (src/icons.js).', (j) => `require('../assets/art/${fileOf(j)}')`);
+  console.log(await packWeb());
+}
+
+async function paint(todo) {
+  const start = Date.now();
   const draw = {};
   for (const n of DRAWINGS) draw[n] = (await readFile(join(HERE, 'art', 'drawings', `${n}.svg`), 'utf8')).replace(/^\s*<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
   const libs = await Promise.all(['shading', 'materials', 'pizza', 'fire', 'pieces'].map((f) => readFile(join(HERE, 'art', 'lib', f + '.js'), 'utf8')));
@@ -89,19 +140,12 @@ async function main() {
         const out = await run(`(async () => { const c = await (async () => (${j.code}))(); ${j.jpg
           ? `return { b64: c.toDataURL('image/jpeg', ${j.jpg}).split(',')[1] };`
           : "const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = ''; for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode(...d.subarray(i, i + 32768)); return { w: c.width, h: c.height, b64: btoa(s) };"} })()`).catch((e) => { throw new Error(`${j.name}: ${e.message}`); });
-        const raw = Buffer.from(out.b64, 'base64'), file = join(OUT, `${j.name}.${j.jpg ? 'jpg' : 'png'}`);
+        const raw = Buffer.from(out.b64, 'base64'), file = join(OUT, fileOf(j));
         writes.push((async () => { const data = j.jpg ? raw : await pack({ rgba: raw, w: out.w, h: out.h, colors: j.colors }); await writeFile(file, data); const k = j.name.split('/')[0]; sizes[k] = (sizes[k] || 0) + data.length; })());
       }
     }));
     await Promise.all(writes);
   } finally { await chrome.close(); for (const w of workers) await w.terminate(); }
-  // Il registro per l'app: Metro vuole ogni `require` scritto per esteso.
-  if (!only.length) {
-    const groups = {};
-    for (const j of jobs) { const [dir, name] = j.name.split('/'); (groups[dir] ||= []).push(`  '${name}': require('../assets/art/${j.name}.${j.jpg ? 'jpg' : 'png'}'),`.replace(/^  '([\w$]+)':/, '  $1:')); }
-    await writeFile(join(HERE, '..', 'src', 'art.js'), `// Scritto da scripts/make-art.mjs (npm run art): non modificarlo a mano.\n// \`big\` e \`small\` sono gli stessi disegni in due misure: sceglie Icon (src/icons.js).\n${Object.entries(groups).map(([k, v]) => `export const ${k} = {\n${v.join('\n')}\n};\n`).join('')}`);
-  }
-  const kb = (n) => Math.round(n / 1024) + ' kB';
   console.log(`${todo.length} immagini in ${((Date.now() - start) / 1000).toFixed(1)} s: ${Object.entries(sizes).map(([k, v]) => `${k} ${kb(v)}`).join(', ')}. Totale ${kb(Object.values(sizes).reduce((a, b) => a + b, 0))}.`);
 }
 

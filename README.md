@@ -18,8 +18,11 @@ Online su **https://pizzaiolo-pazzo.expo.app** (EAS Hosting). Per aggiornarla:
 
 ```bash
 npx expo export --platform web
-npx eas-cli@latest deploy --prod
+npx eas-cli@latest deploy          # la carica a un indirizzo di prova: apri quello e controlla
+npx eas-cli@latest deploy:alias --prod --id <codice nell'indirizzo di prova, dopo "--">
 ```
+
+Lo stesso ultimo comando, col codice di una versione precedente, la rimette online.
 
 ## Provarlo sul telefono senza il Mac acceso
 
@@ -93,7 +96,12 @@ riggiole, forno, fiamme e pizza sono disegnati in `scripts/art/lib`.
 ```bash
 npm run art              # rifà tutte le immagini (circa 10 secondi) e l'elenco src/art.js
 npm run art -- basil     # solo quelle che hanno "basil" nel nome, per provare
+npm run art -- web       # nessuna: rifà soltanto i file per il browser
 ```
+
+Il browser non scarica le immagini una per una: sono più di cento e il server del sito, dopo un centinaio di richieste
+ravvicinate, comincia a rifiutarle (errore 429). Lo script le unisce perciò in pochi file (`public/art`), nell'ordine in cui
+servono; un test controlla che siano le stesse dell'app.
 
 Serve Google Chrome installato: lo script lo apre senza finestra e lo usa per disegnare.
 
@@ -128,11 +136,11 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 | `src/Btn.js` | Pulsanti in stile insegna smaltata |
 | `src/theme.js` | Colori, sfumature e caratteri |
 | `src/icons.js` | Icone del gioco (`Icon`): niente emoji. Ingredienti e oggetti sono immagini, le sagome dei pulsanti SVG |
-| `src/art.js` | Elenco delle immagini in `assets/art`: **lo scrive `npm run art`**, non si modifica a mano |
+| `src/art.js`, `src/art.web.js` | Elenco delle immagini in `assets/art` e dei file per il browser in `public/art`: **li scrive `npm run art`**, non si modificano a mano |
 | `src/Sprite.js`, `src/preload.js` | Mostrare un'immagine; sul web, scaricarle prima che servano (`*.web.js` è la versione per il browser) |
 | `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) |
 | `src/data.js` | Ingredienti, livelli e frasi dei clienti: **qui si aggiungono nuovi ordini** |
-| `test/` | Test di regole, progressi e motore (`engine.js` gira senza telefono, con tempo accelerato) |
+| `test/` | Test di regole, progressi, motore (`engine.js` gira senza telefono, con tempo accelerato) e immagini per il browser |
 | `scripts/sim.mjs` | Simulatore: gioca ogni ordine centinaia di volte per tarare la difficoltà |
 | `scripts/make-sounds.py` | Genera gli effetti sonori (sintetizzati) |
 | `scripts/make-art.mjs`, `scripts/art/` | Genera le immagini del gioco (vedi *Grafica*) |

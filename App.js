@@ -1,7 +1,7 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, Share, StyleSheet, Animated, Easing, AccessibilityInfo, AppState } from 'react-native';
+import { memo, useEffect, useReducer, useRef, useState } from 'react';
+import { View, Pressable, ScrollView, Share, StyleSheet, Animated, Easing, AccessibilityInfo, AppState, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
@@ -9,22 +9,24 @@ import Svg, { Defs, RadialGradient, Stop, Rect, Path, Line } from 'react-native-
 import { Game } from './src/engine';
 import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS, levelFor } from './src/data';
 import { C, F } from './src/theme';
+import { Text, TextMax } from './src/Text';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
 import LevelMap from './src/Map';
+import Settings from './src/Settings';
 import Book from './src/Book';
 import MiniGame, { QuickMini } from './src/MiniGame';
 import { MINIS } from './src/minigames';
 import Title, { Loading } from './src/Title';
 import { loadProgress, saveProgress } from './src/save';
-import { initSound, setMuted, setMusic, playMusic, stopMusic } from './src/sound';
+import { initSound, setEffects, setMusic, playMusic, stopMusic } from './src/sound';
 import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
 import { dailyStreak, dailyDone, untilTomorrow } from './src/progress';
 import { Icon } from './src/icons';
 import { Avatar } from './src/avatars';
-import { qty } from './src/words';
+import { qty, una, laSua, servita, midName } from './src/words';
 
 export default function App() {
   return (
@@ -36,7 +38,7 @@ export default function App() {
 }
 
 // Luce calda del forno dietro la scacchiera.
-function OvenGlow({ width, height }) {
+const OvenGlow = memo(function OvenGlow({ width, height }) {
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
@@ -48,10 +50,10 @@ function OvenGlow({ width, height }) {
       <Rect x="0" y="0" width={width} height={height} fill="url(#glow)" />
     </Svg>
   );
-}
+});
 
 // Bordo inferiore della comanda: dentelli di carta strappata.
-function TicketEdge({ width }) {
+const TicketEdge = memo(function TicketEdge({ width }) {
   const n = Math.max(8, Math.round(width / 14)), w = width / n, h = 7;
   let d = `M0 0 L${width} 0`;
   for (let i = n; i > 0; i--) d += ` L${(i - 0.5) * w} ${h} L${(i - 1) * w} 0`;
@@ -60,16 +62,16 @@ function TicketEdge({ width }) {
       <Path d={d + ' Z'} fill={C.cream} />
     </Svg>
   );
-}
+});
 
 // Linea tratteggiata dove si strappa la comanda.
-function Perforation({ width }) {
+const Perforation = memo(function Perforation({ width }) {
   return (
     <Svg width={width} height={2} pointerEvents="none">
       <Line x1={0} y1={1} x2={width} y2={1} stroke={C.creamDark} strokeWidth={2} strokeDasharray="5 4" />
     </Svg>
   );
-}
+});
 
 // Misura un elemento rispetto alla finestra; serve per far volare gli ingredienti fino alla pizza.
 function useBox() {
@@ -154,7 +156,7 @@ function Moves({ moves, low, label = 'mosse' }) {
   );
 }
 
-function Goal({ icon, name, left, small }) {
+const Goal = memo(function Goal({ icon, name, left, small }) {
   const sc = useBump(left, left === 0);
   return (
     <Animated.View
@@ -165,7 +167,7 @@ function Goal({ icon, name, left, small }) {
       {left ? <Text style={[styles.goalN, small && styles.goalNSmall]}>{left}</Text> : <Icon name="check" size={small ? 12 : 14} />}
     </Animated.View>
   );
-}
+});
 
 // Traguardi appena raggiunti, nelle finestre di fine partita.
 function Won({ list }) {
@@ -213,8 +215,9 @@ function Root() {
   const [ready, setReady] = useState(false);
   const [screen, setScreen] = useState('title');
   const [mini, setMini] = useState(null); // mini gioco bonus aperto (il suo tipo)
-  const [muted, setMutedState] = useState(false);
+  const [effects, setEffectsState] = useState(true);
   const [music, setMusicState] = useState(true);
+  const heard = useRef({ effects: true, music: true }); // cosa era acceso prima di zittire tutto (vedi toggleSound)
   const [haptics, setHapticsState] = useState(true);
   const [fontsLoaded, fontError] = useFonts({ LilitaOne_400Regular, Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold });
   const layout = useLayout();
@@ -223,7 +226,7 @@ function Root() {
   // All'avvio si carica il salvataggio; un ordine lasciato a metà si riprende dalla schermata iniziale.
   useEffect(() => {
     let alive = true;
-    initSound().then((snd) => { if (alive) { setMutedState(snd.muted); setMusicState(snd.music); } });
+    initSound().then((snd) => { if (alive) { setEffectsState(snd.effects); setMusicState(snd.music); } });
     initHaptics().then((on) => { if (alive) setHapticsState(on); });
     // Rispetta "Riduci movimento" delle impostazioni di accessibilità.
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { motion.reduce = !!on; }).catch(() => {});
@@ -241,13 +244,34 @@ function Root() {
     if (ready && screen !== 'game') playMusic(screen === 'mini' ? 'mini' : 'menu', screen === 'mini');
   }, [ready, screen]);
 
+  // Tasto (o gesto) Indietro di Android: si torna alla schermata prima. Senza questo chiuderebbe il gioco, e basta
+  // trascinare una tessera partendo dal bordo dello schermo per farlo scattare (vedi Game.back).
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!ready || screen === 'title') return false; // dalla schermata iniziale si esce, come nelle altre app
+      if (screen === 'map') setScreen('title');
+      else if (screen === 'book') setScreen('map');
+      else if (screen === 'game' && game.back() === 'map') { game.leave(); setScreen('map'); }
+      return true;
+    });
+    return () => sub.remove();
+  }, [ready, screen, game]);
+
   // Se i font non arrivano (es. senza rete sul web) si parte lo stesso con quelli di sistema.
   if (!ready || (!fontsLoaded && !fontError)) return <View style={styles.root}><Loading /></View>;
 
   const settings = {
-    muted, music, haptics,
-    toggleMute: () => { setMuted(!muted); setMutedState(!muted); },
+    effects, music, haptics,
+    toggleEffects: () => { setEffects(!effects); setEffectsState(!effects); },
     toggleMusic: () => { setMusic(!music); setMusicState(!music); },
+    // L'altoparlante in partita: zittisce tutto, poi riaccende quello che era acceso.
+    toggleSound: () => {
+      const loud = effects || music, to = loud ? { effects: false, music: false } : heard.current;
+      if (loud) heard.current = { effects, music };
+      setEffects(to.effects); setEffectsState(to.effects);
+      setMusic(to.music); setMusicState(to.music);
+    },
     toggleHaptics: () => { setHaptics(!haptics); setHapticsState(!haptics); },
   };
 
@@ -273,6 +297,7 @@ function Root() {
       <OvenGlow width={width} height={height} />
       {screen === 'title' ? (
         <View style={{ flex: 1, width: layout.colW }}>
+          <TextMax.Provider value={layout.textMax}>
           <Title
             layout={layout} game={game}
             onPlay={() => {
@@ -281,10 +306,12 @@ function Root() {
               else setScreen('map');
             }}
             onMap={() => setScreen('map')}
+            onDaily={() => pick('daily')}
           />
+          </TextMax.Provider>
         </View>
       ) : playing ? (
-        <GameScreen game={game} onMap={toMap} onMini={openMini} muted={muted} onMute={settings.toggleMute} />
+        <GameScreen game={game} onMap={toMap} onMini={openMini} settings={settings} />
       ) : screen === 'mini' && mini ? (
         <View style={{ flex: 1, width: layout.colW }}><MiniGame key={mini} kind={mini} game={game} onDone={closeMini} /></View>
       ) : screen === 'book' ? (
@@ -296,7 +323,7 @@ function Root() {
   );
 }
 
-function GameScreen({ game, onMap, onMini, muted, onMute }) {
+function GameScreen({ game, onMap, onMini, settings }) {
   const [layerRef, layerBox, onLayerLayout] = useBox();
   const [boardRef, boardBox, onBoardLayout] = useBox();
   const [pizzaRef, pizzaBox, onPizzaLayout] = useBox();
@@ -316,14 +343,17 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
   const goals = game.goals();
   const coins = game.progress.coins;
 
+  useEffect(() => { game.enter(); }, [game]);
   // Se esci dall'app o cambi scheda del browser, il gioco va in pausa da solo.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => { if (st !== 'active') game.pause(); });
     return () => sub.remove();
   }, [game]);
 
+  const sound = settings.effects || settings.music;
   return (
     <>
+      <TextMax.Provider value={layout.textMax}>
       <View ref={layerRef} onLayout={onLayerLayout} style={[styles.app, { width: layout.colW }]}>
         {/* In partita niente titolo: a sinistra i punti, a destra i comandi. */}
         <View style={styles.header}>
@@ -344,13 +374,13 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
               <Text style={styles.textBtnT}>Ordini</Text>
             </Pressable>
             <Pressable
-              onPress={onMute}
+              onPress={settings.toggleSound}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={muted ? 'Attiva i suoni' : 'Disattiva i suoni'}
+              accessibilityLabel={sound ? 'Disattiva i suoni' : 'Attiva i suoni'}
               style={styles.iconBtn}
             >
-              <Icon name={muted ? 'soundOff' : 'soundOn'} size={20} />
+              <Icon name={sound ? 'soundOn' : 'soundOff'} size={20} />
             </Pressable>
           </View>
         </View>
@@ -361,8 +391,9 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
           <View style={styles.orderTop}>
           <Face face={(talk && talk.face) || lvl.face} talking={talk ? talk.text : ''} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.orderNo}>{rush ? 'Ora di punta' : game.mode === 'daily' ? 'Pizza del giorno' : `Ordine ${game.lvlIdx + 1}`}</Text>
-            <Text style={styles.orderTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Sala piena!' : `${lvl.pizza} per ${lvl.who}`}</Text>
+            {/* Cliente sopra, pizza sotto: insieme su una riga ("Quattro stagioni per il maresciallo") non ci stavano. */}
+            <Text style={styles.orderNo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Ora di punta' : game.mode === 'daily' ? 'Pizza del giorno' : `Ordine ${game.lvlIdx + 1} · ${lvl.who}`}</Text>
+            <Text style={styles.orderTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Sala piena!' : lvl.pizza}</Text>
             <Text style={[styles.orderSay, talk && talk.hot && styles.hot]} numberOfLines={2}>{talk ? talk.text : lvl.hi}</Text>
           </View>
           {rush
@@ -437,16 +468,18 @@ function GameScreen({ game, onMap, onMini, muted, onMute }) {
           board={boardBox && { ...boardBox, cell: cellFor(boardW) }}
         />
       </View>
+      </TextMax.Provider>
 
       {game.modal && (game.modal.type === 'bell'
         ? <QuickMini key={'bell' + game.bells} kind={game.modal.kind} onEnd={(points) => game.bellDone(points)} />
-        : <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} onMini={onMini} />)}
+        : <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} onMini={onMini} settings={settings} />)}
     </>
   );
 }
 
-function GameModal({ game, onMap, onMini }) {
+function GameModal({ game, onMap, onMini, settings }) {
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const { lvl, modal } = game;
   const [shared, setShared] = useState(false);
   const [sure, setSure] = useState(false);
@@ -494,14 +527,15 @@ function GameModal({ game, onMap, onMini }) {
     body = (
       <>
         <Avatar id={lvl.face} size={layout.short ? 56 : 84} style={styles.bigIcon} />
-        <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina una ${lvl.pizza}`}</Text>
+        <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina ${una(lvl)}`}</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <View style={styles.list}>
           {game.goals().map((g) => (
             <View key={g.id} style={styles.chip} accessible accessibilityLabel={`${g.name}: ${g.need}`}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>{g.need}</Text></View>
           ))}
         </View>
-        <Text style={styles.p}>Hai <Text style={styles.strong}>{lvl.moves} mosse</Text>.</Text>
+        <Text style={styles.p}>Hai <Text style={styles.strong}>{game.moves} mosse</Text>.</Text>
+        {game.gift > 0 && <Text style={[styles.small, styles.gift]}>{game.gift} in regalo: {midName(lvl.who)} ha visto che ci tieni.</Text>}
         {daily && <Text style={styles.small}>{dailyDone(game.progress, game.day)
           ? `Oggi l’hai già servita: puoi rigiocarla, ma gettoni e serie (${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}) li hai già presi. La prossima tra ${untilTomorrow()}.`
           : `Oggi è uguale per tutti. Servila per tenere viva la serie: ${qty(dailyStreak(game.progress, game.day), 'giorno', 'giorni')}.`}</Text>}
@@ -548,9 +582,10 @@ function GameModal({ game, onMap, onMini }) {
         <Text style={styles.p}>
           {game.mode === 'rush'
             ? <>Restano <Text style={styles.strong}>{game.timeLeft} secondi</Text>, {game.score} punti.</>
-            : <>{lvl.who} aspetta la sua {lvl.pizza}: {game.moves === 1 ? 'ti resta' : 'ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</>}
+            : <>{lvl.who} aspetta {laSua(lvl)}: {game.moves === 1 ? 'ti resta' : 'ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</>}
         </Text>
         <View style={styles.btns}><Btn label="Continua" onPress={() => game.unpause()} /></View>
+        <Settings settings={settings} paper />
         <Pressable
           onPress={() => { if (sure) game.retry(); else setSure(true); }}
           style={styles.reset} hitSlop={8} accessibilityRole="button"
@@ -565,7 +600,7 @@ function GameModal({ game, onMap, onMini }) {
       <>
         <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
         <Text style={styles.h2}>Bentornato!</Text>
-        <Text style={styles.p}>{lvl.who} aspetta ancora la sua {lvl.pizza}.</Text>
+        <Text style={styles.p}>{lvl.who} aspetta ancora {laSua(lvl)}.</Text>
         <View style={styles.list}>
           {game.goals().map((g) => (
             <View key={g.id} style={[styles.chip, !g.left && styles.chipDone]}><Icon name={g.icon} size={22} />{g.left ? <Text style={styles.chipN}>{g.left}</Text> : <Icon name="check" size={14} />}</View>
@@ -579,7 +614,7 @@ function GameModal({ game, onMap, onMini }) {
   } else if (modal.type === 'win') {
     body = (
       <>
-        <Text style={styles.h2}>{lvl.pizza} servita!</Text>
+        <Text style={styles.h2}>{servita(lvl)}!</Text>
         <Pop delay={150} style={{ alignSelf: 'center', marginVertical: 6 }}>
           <Pizza size={layout.pizzaFinal} lvl={lvl} got={game.got} spots={game.spots} seed={game.lvlIdx} final />
         </Pop>
@@ -589,7 +624,7 @@ function GameModal({ game, onMap, onMini }) {
           ))}
         </View>
         <Text style={styles.quote}>“{lvl.win}”</Text>
-        <Text style={styles.small}>Mosse avanzate: {game.moves}{game.moves > game.earned() ? `, di cui ${game.moves - game.earned()} ${game.moves - game.earned() === 1 ? 'regalata' : 'regalate'}` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
+        <Text style={styles.small}>Mosse avanzate: {modal.left + modal.gifts}{modal.gifts > 0 ? `, di cui ${modal.gifts} ${modal.gifts === 1 ? 'regalata' : 'regalate'}` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
           <View style={styles.rewardRow}>
             {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>}
@@ -627,6 +662,7 @@ function GameModal({ game, onMap, onMini }) {
         </View>
         <Won list={modal.trophies} />
         {/* Riprova è la strada principale: grande e da solo. La legna, se te la puoi permettere, viene dopo. */}
+        {modal.gift > 0 && <Text style={[styles.small, styles.gift]}>Però ha visto che ci tieni: {modal.gift} mosse in più.</Text>}
         <View style={styles.btns}><Btn big label="Riprova" onPress={() => game.retry()} /></View>
         <View style={styles.logs}>
           <Text style={styles.small}>
@@ -644,7 +680,7 @@ function GameModal({ game, onMap, onMini }) {
   const v = useState(() => new Animated.Value(0))[0];
   useEffect(() => { Animated.spring(v, { toValue: 1, speed: 16, bounciness: 7, useNativeDriver: true }).start(); }, [v]);
   return (
-    <Animated.View style={[styles.overlay, { opacity: v }]}>
+    <Animated.View style={[styles.overlay, { opacity: v, paddingTop: 18 + insets.top, paddingBottom: 18 + insets.bottom }]}>
       <Animated.View style={[styles.card, { maxWidth: layout.cardMax, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>
         {/* Sui telefoni piccoli una finestra lunga (ordini con tanti ostacoli) scorre invece di uscire dallo schermo. */}
         <ScrollView style={styles.cardScroll} contentContainerStyle={[styles.cardIn, layout.short && styles.cardInShort]} bounces={false} showsVerticalScrollIndicator={false}>
@@ -695,7 +731,7 @@ const styles = StyleSheet.create({
   orderTop: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
   goalsRow: { gap: 3 },
   faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.2 },
+  orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
   orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.8, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
   hot: { color: C.tomato, opacity: 1, fontFamily: F.bodyBold },
@@ -739,7 +775,8 @@ const styles = StyleSheet.create({
   tip: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 12, lineHeight: 16 },
   notice: { color: C.saffron, fontFamily: F.bodyBold, opacity: 1 },
 
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
+  // Copre tutto lo schermo, barre comprese: sotto non si deve poter toccare niente.
+  overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
   card: { backgroundColor: C.cream, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: C.creamDark },
   cardScroll: { flexGrow: 0 },
   cardIn: { padding: 22 },
@@ -751,6 +788,7 @@ const styles = StyleSheet.create({
   quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.85 },
   small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.7, marginTop: 2 },
   warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold },
+  gift: { color: C.basilDark, opacity: 1, fontFamily: F.bodyBold },
   strong: { fontFamily: F.bodyBold },
   list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.creamDark, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
@@ -761,7 +799,8 @@ const styles = StyleSheet.create({
   helpT: { color: C.wood, fontFamily: F.body, fontSize: 13.5, lineHeight: 18 },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 2 },
   fly: { position: 'absolute', left: 0, top: 0, width: 30, height: 30 },
-  btns: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' },
+  // Se con il testo ingrandito non ci stanno in fila, il pulsante principale (l'ultimo) va sopra e non sotto.
+  btns: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap-reverse' },
   btn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.tomato, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: 4, borderBottomColor: C.tomatoDark },
   btnAlt: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
   btnBig: { paddingHorizontal: 48, paddingVertical: 15, borderRadius: 20, borderBottomWidth: 5 },

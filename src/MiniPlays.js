@@ -1,11 +1,12 @@
 // I mini giochi "di mano": prendi al volo e fai girare.
 // Ognuno riceve onEnd(punti) e, per il giro veloce del campanello, `level` e `total` (vedi QUICK in minigames.js).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Easing, PanResponder } from 'react-native';
+import { View, Pressable, StyleSheet, Animated, Easing, PanResponder } from 'react-native';
 import { LEVELS } from './data';
 import { CATCH_MS, CATCH_Y, catchSetup, catchStart, catchStep, catchOver, SPIN_TOSSES, spinToss, spinJudge } from './minigames';
 import { pizzaSpots } from './spots';
 import { C, F } from './theme';
+import { Text } from './Text';
 import { Icon } from './icons';
 import { sfx } from './sound';
 import { haptic } from './haptic';

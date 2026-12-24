@@ -4,7 +4,7 @@ import { N, BOMB, DOUGH, COAL, LEVELS, T, levelFor } from '../src/data.js';
 import {
   keyOf, findMatches, findMove, findMoves, planSpecials, clearStep, collapse,
   newBoard, reshuffle, starsFor, validGrid, commonType, canMove, comboClear, swapCells,
-  spreadCoal, goalsOf, goalsDone, countMade,
+  spreadCoal, goalsOf, goalsDone, countMade, isMove, moveValue, usefulMove,
 } from '../src/rules.js';
 
 // Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala,
@@ -325,4 +325,44 @@ test('qty: singolare e plurale', async () => {
   assert.equal(qty(1, 'gettone', 'gettoni'), '1 gettone');
   assert.equal(qty(0, 'gettone', 'gettoni'), '0 gettoni');
   assert.equal(qty(3, 'Pala', 'Pale'), '3 Pale');
+});
+
+test('isMove: vale solo se nasce una fila o c’è di mezzo una speciale', () => {
+  const g = board(rows({ 0: '00.0', 4: '..P', 6: '..00' }));
+  g[6][2].sp = 'row'; g[6][3].sp = 'col';
+  assert.equal(isMove(g, 0, 2, 0, 3), true);
+  assert.equal(isMove(g, 0, 0, 0, 1), false);
+  assert.equal(isMove(g, 4, 2, 4, 3), true, 'la Pala si scambia con tutto');
+  assert.equal(isMove(g, 6, 2, 6, 3), true, 'due Forni');
+  assert.equal(isMove(g, 0, 7, 0, 8), false, 'fuori dalla scacchiera');
+  assert.deepEqual(g[0].map((x) => x.t), board(rows({ 0: '00.0' }))[0].map((x) => x.t), 'la griglia non cambia');
+});
+
+test('moveValue: conta solo quello che serve ancora all’ordine', () => {
+  const lvl = { need: { 0: 10, 1: 10 } };
+  const g = board(rows({ 0: '00.0', 7: '22.2' }));
+  const useful = [[0, 2], [0, 3]], useless = [[7, 2], [7, 3]];
+  assert.equal(moveValue(g, useful, lvl), 3);
+  assert.equal(moveValue(g, useless, lvl), 0);
+  assert.equal(moveValue(g, useful, lvl, { 0: 9 }), 1, 'ne manca uno solo');
+  assert.equal(moveValue(g, useful, lvl, { 0: 10 }), 0, 'già completo');
+  // ostacoli e obiettivi in più
+  const near = board(rows({ 0: '22.2', 1: 'KD' }));
+  assert.equal(moveValue(near, [[0, 2], [0, 3]], { need: {} }), 2, 'carbone tolto');
+  assert.equal(moveValue(near, [[0, 2], [0, 3]], { need: {}, cook: true }), 4, 'carbone e un colpo all’impasto da cuocere');
+  const four = board(rows({ 0: '22.22' })); // scambiando la terza con quella sotto si fanno 5 in fila
+  four[1][2].t = 2;
+  assert.equal(moveValue(four, [[0, 2], [1, 2]], { need: {}, make: { pala: 1 } }), 2);
+  assert.equal(moveValue(four, [[0, 2], [1, 2]], { need: {}, make: { pala: 1 } }, {}, { pala: 1 }), 0, 'Pala già preparata');
+  assert.equal(four[1][2].t, 2, 'la griglia non cambia');
+});
+
+test('usefulMove: suggerisce una mossa che serve al cliente, non la prima che capita', () => {
+  const lvl = { need: { 0: 10 } };
+  const g = board(rows({ 0: '22.2', 5: '00.0' }));
+  assert.deepEqual(findMove(g), [[0, 2], [0, 3]]);
+  for (const x of [0, 0.4, 0.99]) assert.deepEqual(usefulMove(g, lvl, {}, {}, { rnd: () => x }), [[5, 2], [5, 3]]);
+  assert.deepEqual(usefulMove(g, lvl, {}, {}, { best: true }), [[5, 2], [5, 3]]);
+  assert.deepEqual(usefulMove(g, lvl, { 0: 10 }, {}, { rnd: () => 0 }), [[0, 2], [0, 3]], 'se nessuna serve, una valida');
+  assert.equal(usefulMove(board(EMPTY), lvl, {}, {}), null);
 });

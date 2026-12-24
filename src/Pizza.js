@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path, G } from 'react-native-svg';
 import { INGREDIENTS } from './icons';
@@ -27,7 +28,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SHOW = 7; // pezzi disegnati al massimo per ogni ingrediente (la mozzarella esclusa)
 
 // La pizza si compone con gli ingredienti raccolti. "final" aggiunge le bruciature del forno.
-export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }) {
+function Pizza({ size, lvl, got, spots, seed = 1, final = false }) {
   const cx = size / 2, R = size * 0.47;
   const tn = lvl.need[0];
   const sauce = tn ? Math.min(1, (got[0] || 0) / tn) : 1;
@@ -87,3 +88,8 @@ export default function Pizza({ size, lvl, got, spots, seed = 1, final = false }
     </View>
   );
 }
+
+// Durante la partita `got` cambia a ogni fila, ma il disegno solo se è arrivato un ingrediente che il cliente voleva.
+const same = (a, b) => a.size === b.size && a.lvl === b.lvl && a.spots === b.spots && a.seed === b.seed && a.final === b.final
+  && Object.keys(a.lvl.need).every((k) => Math.min(a.got[k] || 0, a.lvl.need[k]) === Math.min(b.got[k] || 0, b.lvl.need[k]));
+export default memo(Pizza, same);

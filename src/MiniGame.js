@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Pressable, StyleSheet, Animated, Easing } from 'react-native';
 import { LEVELS, T } from './data';
 import {
   MINIS, miniStars, ovenRound, ovenJudge, memoRound, memoJudge, quickMoves, QUICK,
@@ -8,6 +8,7 @@ import {
 import { Catch, Spin } from './MiniPlays';
 import { pizzaSpots } from './spots';
 import { C, F } from './theme';
+import { Text } from './Text';
 import { Icon } from './icons';
 import { Avatar } from './avatars';
 import { sfx } from './sound';
@@ -294,7 +295,7 @@ const styles = StyleSheet.create({
   btnT: { color: '#fff', fontFamily: F.display, fontSize: 18 },
 
   play: { flex: 1, alignItems: 'center', gap: 12 },
-  quick: { ...StyleSheet.absoluteFillObject, zIndex: 20, backgroundColor: 'rgba(36,21,12,.96)', paddingHorizontal: 16, paddingTop: 24, gap: 14, alignItems: 'center' },
+  quick: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 20, backgroundColor: 'rgba(36,21,12,.96)', paddingHorizontal: 16, paddingTop: 24, gap: 14, alignItems: 'center' },
   quickHead: { width: '100%', maxWidth: 400, flexDirection: 'row', alignItems: 'center', gap: 12 },
   quickT: { color: C.cream, fontFamily: F.display, fontSize: 22 },
   quickS: { color: C.saffron, fontFamily: F.bodyBold, fontSize: 15 },

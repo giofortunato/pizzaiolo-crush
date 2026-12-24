@@ -1,30 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
 import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins, untilTomorrow } from './progress';
 import { C, F } from './theme';
+import { Text } from './Text';
 import { CREDITS } from './music';
 import { Icon } from './icons';
 import { Avatar } from './avatars';
 import { qty } from './words';
+import Settings from './Settings';
 
 const RUSH_UNLOCK = 3; // l'ora di punta si apre dopo tre ordini serviti
-
-// Interruttore tondo delle impostazioni (suoni, musica, vibrazione).
-// Riga del pannello impostazioni: icona, scritta e interruttore. Tutta la riga si tocca.
-function Setting({ on, icon, off, label, onPress }) {
-  return (
-    <Pressable
-      onPress={onPress} hitSlop={4} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={({ pressed }) => [styles.setting, pressed && styles.nodePressed]}
-    >
-      <Icon name={on ? icon : off} size={24} style={!on && styles.dim} />
-      <Text style={styles.settingT}>{label}</Text>
-      <Text style={styles.settingS}>{on ? 'Sì' : 'No'}</Text>
-      <View style={[styles.track, on && styles.trackOn]}><View style={[styles.knob, on && styles.knobOn]} /></View>
-    </Pressable>
-  );
-}
 
 // La mappa: impostazioni, pizza del giorno, ora di punta e gli ordini.
 // Quelli serviti mostrano le stelle (si possono rifare per migliorarle), il prossimo è in evidenza, gli altri chiusi.
@@ -82,13 +68,7 @@ export default function LevelMap({ game, onPick, onBook, settings, cols = 3 }) {
           <Icon name="gear" size={22} />
         </Pressable>
       </View>
-      {panel && (
-        <View style={styles.panel}>
-          <Setting on={!settings.muted} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleMute} />
-          <Setting on={settings.music} icon="music" off="music" label="Musica" onPress={settings.toggleMusic} />
-          <Setting on={settings.haptics} icon="vibrate" off="vibrate" label="Vibrazione" onPress={settings.toggleHaptics} />
-        </View>
-      )}
+      {panel && <Settings settings={settings} />}
 
       <ScrollView ref={scroll} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         <Pressable
@@ -179,17 +159,6 @@ const styles = StyleSheet.create({
   bookT: { color: C.cream, fontFamily: F.bodyBold, fontSize: 14 },
   gear: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
   gearOn: { backgroundColor: 'rgba(0,0,0,.55)', borderWidth: 2, borderColor: C.saffron },
-  // Pannello impostazioni: si apre sotto la barra, una riga per interruttore.
-  panel: { backgroundColor: 'rgba(0,0,0,.35)', borderRadius: 16, paddingVertical: 4, paddingHorizontal: 12 },
-  setting: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
-  settingT: { flex: 1, color: C.cream, fontFamily: F.bodyBold, fontSize: 15 },
-  settingS: { color: C.cream, fontFamily: F.body, fontSize: 13, opacity: 0.7 },
-  dim: { opacity: 0.45 },
-  track: { width: 44, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.2)', padding: 3 },
-  trackOn: { backgroundColor: C.saffron },
-  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.cream },
-  knobOn: { transform: [{ translateX: 18 }] },
-
   // Pizza del giorno e ora di punta: comande larghe in cima alla lista.
   special: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, borderBottomWidth: 4, borderBottomColor: C.creamDark },
   specialDone: { backgroundColor: '#dff0d8', borderBottomColor: '#b5d6a7' },

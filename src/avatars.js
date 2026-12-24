@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Svg, { G, Path, Circle, Ellipse, Rect } from 'react-native-svg';
 import { Icon } from './icons';
 
@@ -214,7 +215,7 @@ function Person({ p, mood }) {
 }
 
 // Ritratto del cliente `id`; se `id` non è un cliente (es. 'timer' per l'ora di punta) disegna l'icona.
-export function Avatar({ id, size = 48, mood, style }) {
+export const Avatar = memo(function Avatar({ id, size = 48, mood, style }) {
   const p = PEOPLE[id];
   if (!p) return <Icon name={id} size={size * 0.8} style={style} />;
   return (
@@ -222,4 +223,4 @@ export function Avatar({ id, size = 48, mood, style }) {
       <Person p={p} mood={mood} />
     </Svg>
   );
-}
+});

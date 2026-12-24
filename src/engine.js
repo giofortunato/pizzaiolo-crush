@@ -1,22 +1,29 @@
 import { Animated } from 'react-native';
-import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, levelFor } from './data';
+import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, LINK, levelFor } from './data';
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
-  placeBell, countBells,
+  placeBell, countBells, isMove, isIng, usefulMove,
 } from './rules';
 import { pizzaSpots } from './spots';
-import { emptyProgress, recordWin, recordDaily, recordRush, recordMini, checkTrophies, dailyLevel, dailyStreak, dayKey, seeded } from './progress';
+import {
+  emptyProgress, recordWin, recordDaily, recordRush, recordMini, recordLoss, patience, checkTrophies,
+  dailyLevel, dailyLuck, dailyStreak, dayKey, seeded,
+} from './progress';
 import { bonusMini, quickMoves, BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_ON, MINI_UNLOCK, KINDS } from './minigames';
-import { sfx, playMusic, stopMusic } from './sound';
+import { sfx, playMusic, stopMusic, prepareTrack } from './sound';
 import { haptic } from './haptic';
 import { motion } from './motion';
+import { qty, servita } from './words';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 // Una mossa a metà (animazioni in corso) si interrompe se nel frattempo la partita cambia:
 // esci dall'ora di punta, ricominci, apri un altro ordine. Vedi Game.tick e Game.guard.
 const CANCEL = new Error('partita cambiata');
+const TALK_MS = 2400;
+const EDGE_MS = 1500; // vedi edgeSwipe
+const near = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
 
 /**
  * Il gioco, fuori da React: stato, animazioni, suoni.
@@ -52,7 +59,12 @@ export class Game {
     this.modal = null;
     this.over = true;
     this.busy = false;
-    this.sel = null;
+    this.sel = null;    // tessera scelta con il primo tocco
+    this.queued = null; // scambio chiesto mentre i pezzi cadevano: [tessera, tessera], vedi play
+    this.hinted = null; // tessere del suggerimento, quando non possono ondeggiare ("riduci movimento")
+    this.finale = null; // spettacolo di fine ordine in corso, vedi party
+    this.away = false;  // il giocatore è uscito dalla schermata di gioco (enter e leave)
+    this.luck = null;   // dadi della pizza del giorno, vedi dailyLuck; null = a caso
     // Partita lasciata a metà mentre se ne apre un'altra (vedi park): resta salvata finché non inforni la nuova.
     this.parked = null;
     this.gen = 0; // cresce a ogni partita nuova: le mosse ancora in corso della vecchia si fermano
@@ -94,6 +106,7 @@ export class Game {
       mode: this.mode, day: this.day,
       lvlIdx: this.lvlIdx, score: this.score, moves: this.moves, extra: this.extra, got: { ...this.got }, nonnoCount: this.nonnoCount,
       made: { ...this.made }, burn: this.burn, bells: this.bells, sinceBell: this.sinceBell,
+      ...(this.luck ? { luck: this.luck.states() } : {}),
       grid: this.grid.map((row) => row.map(plainCell)),
     };
   }
@@ -118,11 +131,22 @@ export class Game {
     return !!this.lvl && this.mode === mode && (!this.over || (!!this.modal && this.modal.type === 'resume'));
   }
 
+  // La schermata di gioco si è aperta. Se si riprende una partita lasciata a metà (senza finestre), tornano la sua
+  // musica e i suggerimenti.
+  enter() {
+    this.away = false;
+    if (this.canPause()) { playMusic(this.lvl.mood); this.armHint(); }
+  }
+
   // Si torna alla mappa. Un ordine resta in sospeso; l'ora di punta invece si abbandona.
   leave() {
+    this.away = true;
     this.clearHint();
     stopMusic();
     this.tool = null;
+    this.sel = null;
+    this.queued = null;
+    if (this.finale) { this.gen++; this.finale = null; } // tutto già salvato: si perde solo lo spettacolo
     if (this.mode === 'rush') { this.gen++; this.setIdle(); this.stopClock(); this.lvl = null; this.modal = null; this.over = true; }
     // Partita parcheggiata: torna in tavola (ora di punta finita o lasciata, ordine nuovo non infornato).
     if (this.parked && (this.mode === 'rush' || (this.over && this.modal && this.modal.type === 'start'))) {
@@ -145,6 +169,7 @@ export class Game {
     this.stopClock();
     stopMusic();
     this.sel = null;
+    this.queued = null;
     this.tool = null;
     this.modal = { type: 'pause' };
     this.emit();
@@ -157,6 +182,31 @@ export class Game {
     if (this.mode === 'rush' && this.timeLeft > 0) this.startClock();
     this.emit();
     this.armHint();
+  }
+
+  // Tasto o gesto Indietro di Android durante una partita. Restituisce 'map' se bisogna tornare agli ordini.
+  back() {
+    if (this.finale) { this.skipFinale(); return null; }
+    const type = this.modal && this.modal.type;
+    if (!type) { if (!this.edgeSwipe()) this.pause(); return null; }
+    if (type === 'pause') { this.unpause(); return null; }
+    return type === 'bell' ? null : 'map';
+  }
+
+  // Android prende per "indietro" anche il trascinamento di una tessera che parte dal bordo dello schermo: prima
+  // interrompe il gesto (`cutSwipe`, chiamato dalla scacchiera), poi arriva l'indietro. Se quella tessera, nella prima
+  // o nell'ultima colonna, si poteva scambiare verso l'interno, si fa lo scambio e non la pausa.
+  cutSwipe({ r, c, moved }) { this.cut = c === 0 || c === N - 1 ? { r, c, moved, at: Date.now() } : null; }
+
+  edgeSwipe() {
+    const cut = this.cut;
+    this.cut = null;
+    if (!cut || Date.now() - cut.at > EDGE_MS) return false;
+    if (cut.moved) return true; // lo scambio era già partito
+    const dc = cut.c === 0 ? 1 : -1;
+    if (!this.busy && !isMove(this.grid, cut.r, cut.c, cut.r, cut.c + dc)) return false;
+    this.swipe(cut, 0, dc);
+    return true;
   }
 
   // Cancella tutto: progressi, stelle e partita in corso.
@@ -172,19 +222,24 @@ export class Game {
   }
 
   // ---------- livello ----------
-  setup(mode, idx, lvl, cells) {
+  setup(mode, idx, lvl, cells, luck = null) {
     this.gen++;
     this.clearHint();
     this.stopClock();
     this.mode = mode;
     this.lvlIdx = idx;
     this.lvl = lvl;
+    prepareTrack(lvl.mood);
     this.startMoves = lvl.moves;
     this.over = true;
     this.setIdle();
+    this.luck = luck;
     this.sel = null;
+    this.queued = null;
+    this.finale = null;
     this.tool = null;
     this.guide = null;
+    clearTimeout(this.talkTimer);
     this.talk = null;
     this.notice = null;
     this.tiles = new Map();
@@ -193,16 +248,19 @@ export class Game {
     this.bells = 0;     // campanelli comparsi in questo ordine
     this.sinceBell = 0; // mosse dall'ultimo campanello
     this.bellHit = false;
+    this.said = {};     // battute già dette dal cliente (vedi chat)
   }
 
-  fresh() {
-    this.moves = this.startMoves;
+  // `gift`: mosse regalate dal cliente paziente (vedi patience).
+  fresh(gift = 0) {
+    this.gift = gift;
+    this.moves = this.startMoves + gift;
     this.score = 0;
     this.got = {};
     this.made = {};
     this.burn = 0;
     this.nonnoCount = 0;
-    this.extra = 0;
+    this.extra = gift;
     this.isNew = true; // conta come partita giocata quando si inforna
     this.modal = { type: 'start' };
     this.emit();
@@ -212,14 +270,14 @@ export class Game {
     const lvl = levelFor(idx);
     this.day = null;
     this.setup('level', idx, lvl, newBoard(lvl));
-    this.fresh();
+    this.fresh(patience(this.progress, idx));
   }
 
-  // Pizza del giorno: stesso ordine e stessa scacchiera di partenza per tutti.
+  // Pizza del giorno: stesso ordine, stessa scacchiera e stessa fortuna per tutti.
   startDaily(day = dayKey()) {
     const { idx, seed, lvl } = dailyLevel(day);
     this.day = day;
-    this.setup('daily', idx, lvl, newBoard(lvl, seeded(seed)));
+    this.setup('daily', idx, lvl, newBoard(lvl, seeded(seed)), dailyLuck(seed));
     this.fresh();
   }
 
@@ -233,8 +291,9 @@ export class Game {
 
   resume(cur) {
     const daily = cur.mode === 'daily';
+    const today = daily ? dailyLevel(cur.day) : null;
     this.day = daily ? cur.day : null;
-    this.setup(daily ? 'daily' : 'level', cur.lvlIdx, daily ? dailyLevel(cur.day).lvl : levelFor(cur.lvlIdx), cur.grid);
+    this.setup(daily ? 'daily' : 'level', cur.lvlIdx, daily ? today.lvl : levelFor(cur.lvlIdx), cur.grid, daily ? dailyLuck(today.seed, cur.luck) : null);
     this.moves = cur.moves;
     this.score = cur.score;
     this.got = { ...cur.got };
@@ -245,6 +304,7 @@ export class Game {
     this.bells = Math.max(cur.bells || 0, countBells(this.grid));
     this.sinceBell = cur.sinceBell || 0;
     this.nonnoCount = cur.nonnoCount || 0;
+    this.gift = 0;
     this.isNew = false;
     this.modal = { type: 'resume' };
     this.emit();
@@ -258,8 +318,8 @@ export class Game {
     playMusic(this.lvl.mood, this.isNew);
     if (this.isNew) { this.isNew = false; this.stat({ games: this.progress.stats.games + 1 }); }
     this.persist();
-    // Primissima partita: una mano mostra subito quale scambio fare.
-    if (this.mode === 'level' && this.lvlIdx === 0 && this.progress.unlocked === 0 && this.moves === this.startMoves) this.guide = findMove(this.grid);
+    // Primissima partita: una mano mostra subito quale scambio fare (quello che serve di più al cliente).
+    if (this.mode === 'level' && this.lvlIdx === 0 && this.progress.unlocked === 0 && this.score === 0) this.guide = this.goodMove(true);
     if (this.mode === 'rush') this.startClock();
     this.emit();
     this.armHint();
@@ -319,7 +379,7 @@ export class Game {
     haptic('heavy'); sfx('fire');
     await this.clearSet(new Set(keys), new Map(), 1);
     await this.resolve(null);
-    await this.settle();
+    await this.settle(false);
   }
 
   // Legna nel forno: il cliente stava andando via, ma con qualche mossa in più resta.
@@ -327,6 +387,7 @@ export class Game {
   addLogs() {
     if (!this.modal || this.modal.type !== 'lose' || !this.canAddLogs()) return;
     this.spend(LOGS.cost);
+    if (this.mode === 'level') this.progress = recordLoss(this.progress, this.lvlIdx, -1);
     this.moves += LOGS.moves;
     this.extra += LOGS.moves;
     this.modal = null;
@@ -337,7 +398,13 @@ export class Game {
     this.armHint();
   }
 
-  pick() { const ts = this.lvl.types; return ts[Math.floor(Math.random() * ts.length)]; }
+  // Un numero a caso tra 0 e 1; nella pizza del giorno esce dal dado comune a tutti.
+  rnd() { return this.luck ? this.luck.any() : Math.random(); }
+  // Un ingrediente a caso tra quelli dell'ordine. `c`: la colonna in cui cade (ognuna ha il suo dado).
+  pick(c) {
+    const ts = this.lvl.types, x = this.luck && c !== undefined ? this.luck.cols[c]() : this.rnd();
+    return ts[Math.floor(x * ts.length)];
+  }
 
   genSpots() { this.spots = pizzaSpots(this.lvl, this.lvlIdx); }
 
@@ -384,7 +451,10 @@ export class Game {
   }
 
   // ---------- suggerimento ----------
-  // Se il giocatore sta fermo qualche secondo, due tessere scambiabili ondeggiano.
+  // Se il giocatore sta fermo qualche secondo, due tessere scambiabili ondeggiano: una mossa che serve all'ordine,
+  // non una qualsiasi. `best` = la più utile (per la mano della prima partita).
+  goodMove(best = false) { return usefulMove(this.grid, this.lvl, this.got, this.made, { best }); }
+
   armHint() {
     this.clearHint();
     this.hintTimer = setTimeout(() => this.showHint(), this.guide ? 600 : 5000);
@@ -398,13 +468,18 @@ export class Game {
       for (const t of this.hintTiles) { t.rot.setValue(0); t.sc.setValue(1); }
       this.hintTiles = null;
     }
+    this.hintMove = null;
+    if (this.hinted) { this.hinted = null; this.emit(); }
   }
 
   showHint() {
-    if (this.busy || this.over || this.modal || motion.reduce) return;
-    const m = this.guide || findMove(this.grid);
+    if (this.busy || this.over || this.modal) return;
+    const m = this.guide || this.hintMove || this.goodMove();
     if (!m) return;
+    this.hintMove = m; // finché non si tocca la scacchiera il suggerimento resta lo stesso
     const tiles = m.map(([r, c]) => this.grid[r][c]).filter(Boolean);
+    // "Riduci movimento": invece di ondeggiare, le due tessere restano segnate con un bordo.
+    if (motion.reduce) { this.hinted = tiles; this.emit(); return; }
     this.hintTiles = tiles;
     const wobble = (t) => Animated.sequence([
       Animated.parallel([
@@ -433,28 +508,52 @@ export class Game {
     this.emit();
   }
 
+  onBoard(t) { return !!this.grid[t.r] && this.grid[t.r][t.c] === t; }
+  // La tessera scelta con il primo tocco, se nel frattempo non è sparita o bruciata.
+  selected() { const s = this.sel; return s && this.onBoard(s) && canMove(s) ? s : null; }
+
   tap(p) {
-    if (this.busy || this.over) return;
-    if (this.tool) return this.guard(this.useTool(p));
-    this.armHint();
+    if (this.finale) return this.skipFinale();
+    if (this.over || this.modal) return;
+    if (this.tool) { if (!this.busy) this.guard(this.useTool(p)); return; }
     const tile = this.grid[p.r][p.c];
-    if (!canMove(tile)) return this.refuse(tile);
-    const s = this.sel;
-    if (s && Math.abs(s.r - p.r) + Math.abs(s.c - p.c) === 1) { this.sel = null; this.guard(this.trySwap(s.r, s.c, p.r, p.c)); return; }
-    this.sel = s && s.r === p.r && s.c === p.c ? null : p;
+    if (!tile) return; // un buco: i pezzi stanno ancora cadendo
+    if (!this.busy) this.armHint();
+    if (!canMove(tile)) { if (!this.busy) this.refuse(tile); return; }
+    const s = this.selected();
+    this.sel = null;
+    if (s && near(s, tile)) return this.play(s, tile);
+    if (s !== tile) this.sel = tile;
     this.emit();
   }
 
   swipe(p, dr, dc) {
+    if (this.finale) return this.skipFinale();
+    if (this.over || this.modal) return;
     if (this.tool) return this.tap(p); // con un attrezzo in mano conta solo dove hai toccato
-    const r2 = p.r + dr, c2 = p.c + dc;
-    if (r2 < 0 || r2 >= N || c2 < 0 || c2 >= N) return;
+    const a = this.grid[p.r][p.c], b = this.grid[p.r + dr] && this.grid[p.r + dr][p.c + dc];
+    if (!a || !b) return;
     this.sel = null;
-    this.guard(this.trySwap(p.r, p.c, r2, c2));
+    this.play(a, b);
+  }
+
+  // Scambia due tessere vicine. Se i pezzi stanno ancora cadendo la mossa non va persa: si ricordano le due tessere
+  // (non le celle, che intanto cambiano) e si scambiano appena la scacchiera è ferma, vedi runNext.
+  play(a, b) {
+    if (this.busy) { this.queued = [a, b]; this.emit(); return; }
+    this.guard(this.trySwap(a.r, a.c, b.r, b.c));
+  }
+
+  runNext() {
+    const q = this.queued;
+    if (!q || this.busy) return;
+    this.queued = null;
+    if (this.over || this.modal || !q.every((t) => this.onBoard(t)) || !near(...q)) return this.emit();
+    this.play(...q);
   }
 
   async trySwap(r1, c1, r2, c2) {
-    if (this.busy || this.over) return;
+    if (this.busy || this.over || this.modal) return;
     const a = this.grid[r1][c1], b = this.grid[r2][c2];
     if (!canMove(a) || !canMove(b)) { this.armHint(); return this.refuse(canMove(a) ? b : a); }
     this.busy = true;
@@ -464,7 +563,7 @@ export class Game {
     this.emit();
     await this.tick(wait(200));
 
-    const combo = comboClear(this.grid, a, b);
+    const combo = comboClear(this.grid, a, b, () => this.rnd());
     if (combo) {
       this.spendMove();
       if (combo.kind === 'all') this.say('Forno a 900 gradi!');
@@ -482,6 +581,7 @@ export class Game {
         await this.tick(wait(240));
         this.setIdle(); this.emit();
         this.armHint();
+        this.runNext();
         return;
       }
       this.spendMove();
@@ -493,15 +593,16 @@ export class Game {
 
   spendMove() { if (this.mode !== 'rush') this.moves--; }
 
-  // Fine di una mossa (o di un attrezzo): rimescola se serve, controlla se è finita, salva.
-  async settle() {
-    if (this.mode !== 'rush' && !this.done()) await this.burnCoal();
+  // Fine di una mossa: carbone, bollini, rimescolata se serve, controllo della fine, salvataggio.
+  // `turn` = false per gli attrezzi: non sono mosse, quindi non fanno avanzare il carbone né i bollini.
+  async settle(turn = true) {
+    if (this.mode !== 'rush' && !this.done()) await this.burnCoal(turn);
     if (this.bellHit) {
       this.bellHit = false;
       if (this.done()) this.bellPoints();
       else if (MINI_ON) return this.ring();
       else this.bellMoves();
-    } else this.maybeBell();
+    } else if (turn) this.maybeBell();
     await this.finishTurn();
   }
 
@@ -509,17 +610,31 @@ export class Game {
     if (!this.done() && this.moves > 0 && !findMove(this.grid)) await this.shuffle();
     this.setIdle();
     this.guard(this.checkEnd());
-    if (!this.over) { this.persist(); this.armHint(); }
+    if (!this.over) { this.persist(); this.armHint(); this.chat(); }
     this.emit();
+    this.runNext();
+  }
+
+  // Il cliente dice la sua a metà ordine e quando restano poche mosse (`half` e `low` in data.js),
+  // una volta sola per partita e senza coprire gli avvisi del gioco.
+  chat() {
+    if (this.mode === 'rush' || this.talk) return;
+    const goals = this.goals(), sum = (k) => goals.reduce((n, g) => n + g[k], 0);
+    const line = this.moves <= 3 ? 'low' : sum('left') <= sum('need') / 2 ? 'half' : null;
+    if (!line || this.said[line]) return;
+    this.said[line] = true;
+    this.say(this.lvl[line]);
   }
 
   // ---------- campanello ----------
   // Ogni tanto un ingrediente prende un campanello (vedi minigames.js). Solo negli ordini, non nell'ora di punta.
   maybeBell() {
-    if (this.mode === 'rush' || this.progress.unlocked < MINI_UNLOCK || this.bells >= BELL_MAX || this.done()) return;
+    if (this.mode === 'rush' || this.bells >= BELL_MAX || this.done()) return;
+    // nella pizza del giorno arriva anche a chi è agli inizi: dev'essere uguale per tutti
+    if (this.mode !== 'daily' && this.progress.unlocked < MINI_UNLOCK) return;
     if (countBells(this.grid)) return;
-    if (++this.sinceBell < BELL_EVERY || Math.random() < 0.5) return;
-    const x = placeBell(this.grid);
+    if (++this.sinceBell < BELL_EVERY || this.rnd() < 0.5) return;
+    const x = placeBell(this.grid, () => this.rnd());
     if (!x) return;
     this.bells++;
     this.sinceBell = 0;
@@ -568,15 +683,16 @@ export class Game {
   }
 
   // Carbone: se per COAL_TURNS mosse non ne togli nessuno, brucia un ingrediente lì accanto.
-  async burnCoal() {
+  async burnCoal(turn = true) {
     const hit = this.coalHit;
     this.coalHit = false;
     if (hit || !countOf(this.grid, COAL)) { this.burn = 0; return; }
+    if (!turn) return;
     this.burn++;
     if (this.burn === COAL_TURNS - 1) this.say('Attento: il carbone sta per allargarsi!', null, true);
     if (this.burn < COAL_TURNS) return;
     this.burn = 0;
-    const x = spreadCoal(this.grid);
+    const x = spreadCoal(this.grid, () => this.rnd());
     if (!x) return;
     this.say('Il carbone si è allargato! Toglilo con una fila lì accanto.', null, true);
     this.bounce(x);
@@ -620,6 +736,9 @@ export class Game {
     if (fire || pala || dough || coal) this.stat({ fire: st.fire + fire, pala: st.pala + pala, dough: st.dough + dough, coal: st.coal + coal });
     if (created.length) { haptic('heavy'); sfx('special'); }
     else if (fired) sfx('fire');
+    // Il primo Forno e la prima Pala di sempre si spiegano sul momento.
+    if (fire && !st.fire) this.say(`Un Forno! Mettilo in fila: brucia tutta la ${created.find((x) => x.sp !== 'bomb').sp === 'row' ? 'riga' : 'colonna'}.`, null, false, 5000);
+    else if (pala && !st.pala) this.say('Una Pala! Scambiala con un ingrediente: li prende tutti.', null, false, 5000);
 
     let pine = 0, sr = 0, scc = 0;
     const flown = {};
@@ -650,7 +769,7 @@ export class Game {
   async gravity() {
     const { moved, holes } = collapse(this.grid);
     for (const m of moved) this.move(m.x, m.r, m.c);
-    const fresh = holes.map((h) => (this.grid[h.r][h.c] = this.makeTile({ t: this.pick() }, h.r, h.c, h.from)));
+    const fresh = holes.map((h) => (this.grid[h.r][h.c] = this.makeTile({ t: this.pick(h.c) }, h.r, h.c, h.from)));
     this.emit();
     await this.tick(nextFrame());
     for (const t of fresh) this.move(t, t.r, t.c);
@@ -666,7 +785,7 @@ export class Game {
   // ---------- stato ----------
   collect(t) {
     if (t >= COAL) return;
-    this.got[t] = (this.got[t] || 0) + 1;
+    this.got = { ...this.got, [t]: (this.got[t] || 0) + 1 }; // oggetto nuovo: chi lo disegna vede che è cambiato
     if (this.lvl.need[t] && this.got[t] === this.lvl.need[t]) this.say(`${T[t].n}: perfetto così!`);
   }
 
@@ -703,9 +822,11 @@ export class Game {
       this.emit();
     } else if (this.done()) {
       this.over = true;
-      const bonus = this.earned() * 50;
-      this.score += bonus;
-      const stars = this.stars();
+      this.clearHint();
+      this.sel = null;
+      // Conti fatti adesso: il gran finale consuma le mosse avanzate, ma è solo spettacolo.
+      const left = this.earned(), gifts = this.moves - left, used = this.startMoves + this.extra - this.moves;
+      const bonus = left * 50, total = this.score + bonus, stars = this.stars();
       let record = false, gained = 0, streak = 0, mini = null;
       this.stat({ served: this.progress.stats.served + 1 });
       if (this.mode === 'daily') {
@@ -716,28 +837,77 @@ export class Game {
       } else {
         mini = bonusMini(this.lvlIdx, this.progress.unlocked);
         const first = !this.progress.best[this.lvlIdx]; // al primo servizio non c'è un record da battere
-        const res = recordWin(this.progress, this.lvlIdx, stars, this.score);
+        const res = recordWin(this.progress, this.lvlIdx, stars, total);
         this.progress = res.progress; record = res.record && !first; gained = res.gained;
       }
       const trophies = this.trophies();
       this.persist();
+      const skipped = await this.party(left);
+      this.score = total;
       stopMusic();
-      haptic('success'); sfx('win');
+      if (!this.away) { haptic('success'); sfx('win'); }
       this.emit();
-      await this.tick(wait(400));
-      this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies, mini };
+      await this.tick(wait(skipped ? 80 : 400));
+      this.modal = { type: 'win', bonus, stars, record, gained, streak, trophies, mini, left, gifts, used };
       this.emit();
     } else if (this.moves <= 0) {
       this.over = true;
+      this.clearHint();
+      if (this.mode === 'level') this.progress = recordLoss(this.progress, this.lvlIdx);
       const trophies = this.trophies();
       this.persist();
       stopMusic();
       haptic('error'); sfx('lose');
       await this.tick(wait(400));
-      this.modal = { type: 'lose', trophies };
+      this.modal = { type: 'lose', trophies, gift: this.mode === 'level' ? patience(this.progress, this.lvlIdx) : 0 };
       this.emit();
     }
   }
+
+  // Gran finale: le mosse avanzate diventano Forni, uno alla volta (+50 punti l'uno), poi scattano tutti insieme.
+  // Solo spettacolo: stelle, record e gettoni sono già salvati, e il totale è quello di sempre. Si salta toccando
+  // la scacchiera; con "riduci movimento", o se il giocatore è già uscito, non c'è. Restituisce true se è stato saltato.
+  async party(n) {
+    if (!n || motion.reduce || this.away) return false;
+    const show = this.finale = { done: false };
+    const stop = new Promise((r) => { show.skip = () => { show.done = true; r(); }; });
+    const pause = (ms) => this.tick(Promise.race([wait(ms), stop]));
+    haptic('success');
+    this.say(`${qty(n, 'mossa avanzata', 'mosse avanzate')}: tutto in forno!`, null, false, 4000);
+    await pause(350);
+    const free = this.grid.flat().filter((x) => isIng(x) && !x.sp && !x.lock && !x.bell).map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]);
+    const gap = Math.max(60, Math.min(140, 1500 / n));
+    for (let i = 0; i < n && !show.done; i++) {
+      this.moves--;
+      this.score += 50;
+      if (free[i]) {
+        const x = free[i][1];
+        x.sp = Math.random() < 0.5 ? 'row' : 'col';
+        this.bounce(x);
+        this.fx({ kind: 'float', text: '+50', r: x.r, c: x.c });
+      }
+      haptic('light'); sfx('pop' + (1 + (i % 4)));
+      this.emit();
+      await pause(gap);
+    }
+    await pause(300);
+    if (!show.done) {
+      const lit = this.grid.flat().filter((x) => x && x.sp).map((x) => keyOf(x.r, x.c));
+      const { beams, removed } = clearStep(this.grid, new Set(lit), new Map());
+      for (const b of new Map(beams.map((x) => [x.h + ':' + x.i, x])).values()) this.fx({ kind: 'beam', ...b });
+      for (const { x } of removed) this.pop(x);
+      haptic('heavy'); sfx('fire');
+      this.emit();
+      await pause(200);
+      removed.forEach(({ x }) => this.tiles.delete(x.id));
+      await this.gravity();
+      await pause(450);
+    }
+    this.finale = null;
+    return show.done;
+  }
+
+  skipFinale() { if (this.finale) this.finale.skip(); }
 
   // Avviso del gioco (non del cliente): va nella riga sotto gli attrezzi.
   note(text) {
@@ -747,21 +917,33 @@ export class Game {
     this.emit();
   }
 
-  say(text, face, hot) {
+  // `hold`: la frase resta per tanti millisecondi e le altre non la coprono, tranne gli avvisi (`hot`).
+  say(text, face, hot, hold = 0) {
+    if (this.talk && this.talk.hold && !hot) return;
     clearTimeout(this.talkTimer);
-    this.talk = { text, face, hot };
-    this.talkTimer = setTimeout(() => { this.talk = null; this.emit(); }, 2400);
+    this.talk = { text, face, hot, hold: !!hold };
+    this.talkTimer = setTimeout(() => { this.talk = null; this.emit(); }, hold || TALK_MS);
     this.emit();
   }
 
+  // Effetti (fiammate, punti, ingredienti che volano). Quelli nati insieme spariscono insieme, con un aggiornamento solo.
   fx(e) {
     const id = ++this.uid;
     this.effects = [...this.effects, { ...e, id }];
-    setTimeout(() => { this.effects = this.effects.filter((x) => x.id !== id); this.emit(); }, 900);
+    if (this.fxBatch) { this.fxBatch.add(id); return; }
+    const batch = this.fxBatch = new Set([id]);
+    Promise.resolve().then(() => { this.fxBatch = null; });
+    setTimeout(() => { this.effects = this.effects.filter((x) => !batch.has(x.id)); this.emit(); }, 900);
   }
 
+  // Messaggio da condividere (dalla finestra di fine partita), con il link per provare il gioco.
   shareText() {
-    if (this.mode === 'rush') return `🍕 Pizzaiolo Pazzo — Ora di punta: ${this.score} punti in ${RUSH_SECONDS} secondi!`;
-    return `🍕 Pizzaiolo Pazzo — ${this.lvl.pizza} servita in ${this.startMoves + this.extra - this.moves} mosse ${'⭐'.repeat(this.stars())} (${this.score} pt)`;
+    const text = (what) => `🍕 Pizzaiolo Pazzo\n${what}\n${LINK}`;
+    if (this.mode === 'rush') return text(`Ora di punta: ${this.score} punti in ${RUSH_SECONDS} secondi! Tu quanti ne fai?`);
+    const { stars, used } = this.modal;
+    const done = `${servita(this.lvl)} in ${qty(used, 'mossa', 'mosse')} ${'⭐'.repeat(stars)} (${this.score} punti)`;
+    if (this.mode !== 'daily') return text(`Ordine ${this.lvlIdx + 1}: ${done}`);
+    const [, m, d] = this.day.split('-').map(Number);
+    return text(`Pizza del giorno ${d}/${m}: ${done}. È uguale per tutti: tocca a te!`);
   }
 }

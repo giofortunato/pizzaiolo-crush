@@ -5,8 +5,9 @@ import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
   dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins, untilTomorrow,
-  TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini,
+  TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini, patience, recordLoss, dice, dailyLuck,
 } from '../src/progress.js';
+import { una, laSua, servita, midName } from '../src/words.js';
 
 const current = () => ({ lvlIdx: 6, score: 120, moves: 9, extra: 2, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, pala: 0 }, burn: 2, bells: 1, sinceBell: 3, grid: newBoard(LEVELS[6]) });
 
@@ -195,4 +196,70 @@ test('partita in corso salvata prima dei campanelli: conto a zero', () => {
   assert.equal(cur.bells, 0);
   assert.equal(cur.sinceBell, 0);
   assert.equal(sanitize({ ...emptyProgress(), unlocked: 6, current: { ...current(), mode: 'level', bells: -1 } }).current.bells, 0);
+});
+
+test('pazienza: mosse in più dopo 3 e 6 sconfitte di fila sullo stesso ordine, finché non lo servi', () => {
+  let p = emptyProgress();
+  const gifts = [];
+  for (let i = 0; i < 7; i++) { gifts.push(patience(p, 4)); p = recordLoss(p, 4); }
+  assert.deepEqual(gifts, [0, 0, 0, 3, 3, 3, 5]);
+  assert.equal(patience(p, 5), 0, 'vale solo per quell’ordine');
+  assert.equal(recordLoss(p, 4, -1).fails[4], 6);
+  assert.equal(recordLoss(emptyProgress(), 4, -1).fails[4], 0, 'mai sotto zero');
+  p = recordWin(p, 4, 1, 900).progress;
+  assert.equal(patience(p, 4), 0);
+  assert.deepEqual(p.fails, {});
+});
+
+test('sanitize: tiene le sconfitte di fila; i salvataggi vecchi non le hanno', () => {
+  assert.deepEqual(sanitize({ unlocked: 5, fails: { 4: 2, 5: -1, x: 3 } }).fails, { 4: 2 });
+  assert.deepEqual(sanitize({ unlocked: 5 }).fails, {});
+});
+
+test('dadi: ripartono esattamente da dove erano, e semi vicini danno serie diverse', () => {
+  const a = dice(42), first = [a(), a(), a()];
+  assert.ok(first.every((x) => x >= 0 && x < 1));
+  const b = dice(a.state);
+  assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
+  const near = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => Math.floor(dice(s)() * 6));
+  assert.ok(new Set(near).size > 2);
+  // tutti i numeri escono più o meno lo stesso numero di volte
+  const d = dice(7), n = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 6000; i++) n[Math.floor(d() * 6)]++;
+  assert.ok(n.every((x) => x > 850 && x < 1150), n.join());
+});
+
+test('fortuna del giorno: si salva con la partita, e se è rovinata si riparte da quella del mattino', () => {
+  const luck = dailyLuck(1234567890);
+  luck.cols[3](); luck.any();
+  const day = '2026-12-24', states = luck.states();
+  const cur = { ...current(), mode: 'daily', day, grid: newBoard(dailyLevel(day).lvl) };
+  assert.deepEqual(sanitize({ unlocked: 5, current: { ...cur, luck: states } }).current.luck, states);
+  assert.equal(dailyLuck(1234567890, states).cols[3](), luck.cols[3]());
+  for (const bad of [undefined, null, [], [1, 2], states.map(String), states.map(() => 2 ** 40), states.map(() => 0.5)]) {
+    assert.equal('luck' in sanitize({ unlocked: 5, current: { ...cur, luck: bad } }).current, false);
+  }
+  // negli ordini normali non c'è
+  assert.equal('luck' in sanitize({ unlocked: 7, current: { ...current(), luck: states } }).current, false);
+});
+
+test('testi: accordi con il nome della pizza e del cliente', () => {
+  const lvl = (name) => LEVELS.find((l) => l.pizza === name);
+  assert.equal(una(lvl('Diavola')), 'una Diavola');
+  assert.equal(una(lvl('Ortolana')), 'un’Ortolana');
+  assert.equal(una(lvl('Calzone')), 'un Calzone');
+  assert.equal(laSua(lvl('Napoli')), 'la sua Napoli');
+  assert.equal(laSua(lvl('Calzone')), 'il suo Calzone');
+  assert.equal(servita(lvl('Bufalina')), 'Bufalina servita');
+  assert.equal(servita(lvl('Calzone')), 'Calzone servito');
+  assert.equal(midName('Il dottor Rossi'), 'il dottor Rossi');
+  assert.equal(midName('Lo Chef stellato'), 'lo Chef stellato');
+  assert.equal(midName('Luca (fuorisede)'), 'Luca (fuorisede)');
+  assert.equal(midName('Lucia la fiorista'), 'Lucia la fiorista');
+});
+
+test('ogni cliente ha tutte le sue battute, abbastanza corte da stare sulla comanda', () => {
+  for (const l of LEVELS) for (const k of ['hi', 'half', 'low', 'win', 'lose']) {
+    assert.ok(l[k] && l[k].length <= 56, `${l.who}: ${k}`);
+  }
 });

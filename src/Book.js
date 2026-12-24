@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS } from './data';
 import { TROPHIES, servedRecipes, bestStars, bestScore } from './progress';
 import { pizzaSpots } from './spots';
 import { C, F } from './theme';
+import { Text } from './Text';
 import { Icon } from './icons';
 import { Avatar } from './avatars';
 import Pizza from './Pizza';

@@ -1,7 +1,8 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TRACKS, DEFAULT_TRACK, MUSIC_VOLUME } from './music';
+import { MINI_ON } from './minigames';
 
 // Effetti sonori (scripts/make-sounds.py) e musica di sottofondo (brani in music.js).
 const SOURCES = {
@@ -18,19 +19,23 @@ const SOURCES = {
   lose: require('../assets/sounds/lose.wav'),
 };
 
-const MUTE_KEY = 'pizzaiolo-crush/muted/v1';
+const EFFECTS_KEY = 'pizzaiolo-crush/effects/v1';
 const MUSIC_KEY = 'pizzaiolo-crush/music/v1';
+const MUTE_KEY = 'pizzaiolo-crush/muted/v1'; // il vecchio interruttore degli effetti, che spegneva anche la musica
 const players = {};
-let muted = false;
-let musicOn = true; // accesa finché il giocatore non la spegne dalla mappa
+// Effetti e musica si accendono e si spengono ognuno per conto suo.
+let effectsOn = true;
+let musicOn = true;
 let ready = false;
 
 // Da chiamare una volta all'avvio. Rispetta il tasto silenzioso dell'iPhone
 // e non interrompe la musica di altre app.
 export async function initSound() {
   try {
-    muted = (await AsyncStorage.getItem(MUTE_KEY)) === '1';
-    musicOn = (await AsyncStorage.getItem(MUSIC_KEY)) !== '0';
+    const [effects, muted, music] = await Promise.all([EFFECTS_KEY, MUTE_KEY, MUSIC_KEY].map((k) => AsyncStorage.getItem(k)));
+    // Chi aveva tolto tutti i suoni con il vecchio interruttore li ritrova tutti spenti.
+    if (effects === null && muted === '1') { setEffects(false); setMusic(false); }
+    else { effectsOn = effects !== '0'; musicOn = music !== '0'; }
   } catch {}
   try {
     await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' });
@@ -42,13 +47,15 @@ export async function initSound() {
   prepareMusic();
   // La musica si ferma quando l'app va in secondo piano e riparte al ritorno.
   AppState.addEventListener('change', syncMusic);
-  return { muted, music: musicOn };
+  return { effects: effectsOn, music: musicOn };
 }
 
 // ---------- musica ----------
 // La musica parte quando si inforna (playMusic con l'umore dell'ordine) e si ferma a pizza finita (stopMusic).
-// Sulla mappa non suona. I brani si preparano all'avvio (prepareMusic), così all'"Inforna!" sono già carichi:
-// al primo avvio un brano creato all'ultimo momento a volte non si caricava affatto.
+// Sul telefono i brani sono dentro l'app e si preparano tutti all'avvio (prepareMusic), così all'"Inforna!" sono già
+// carichi: al primo avvio un brano creato all'ultimo momento a volte non si caricava affatto.
+// Sul web andrebbero scaricati (più di 11 MB): all'avvio si prende solo quello del menu, gli altri quando si apre
+// il loro ordine (prepareTrack), cioè un attimo prima che servano.
 let mood = null;          // umore richiesto, o null se deve tacere
 let current = null;       // lettore che sta suonando (o sfumando verso il silenzio)
 const tracks = new Map(); // file -> lettore, uno per brano
@@ -86,11 +93,13 @@ function trackFor(src) {
 }
 
 function prepareMusic() {
-  try { for (const k in TRACKS) if (TRACKS[k]) trackFor(TRACKS[k]); } catch {}
+  const moods = Platform.OS === 'web' ? ['menu'] : Object.keys(TRACKS).filter((k) => k !== 'mini' || MINI_ON);
+  for (const m of moods) prepareTrack(m);
 }
+export function prepareTrack(m) { try { trackFor(srcFor(m)); } catch {} }
 
 const srcFor = (m) => (m ? TRACKS[m] || TRACKS[DEFAULT_TRACK] : null);
-const wanted = () => !!srcFor(mood) && musicOn && !muted && AppState.currentState === 'active';
+const wanted = () => !!srcFor(mood) && musicOn && AppState.currentState === 'active';
 
 // `fromStart`: il brano riparte da capo anche se era lo stesso di prima (partita nuova o "Riprova").
 // Senza, dopo una pausa o la legna, riprende da dove si era fermato.
@@ -103,7 +112,8 @@ export function stopMusic() { mood = null; syncMusic(); }
 
 // Sul web il browser fa partire l'audio solo durante un gesto dell'utente (su iPhone: quando si solleva il dito),
 // e Safari lo chiede per ogni singolo file. Si chiama a ogni tocco (vedi web.js):
-// - la prima volta fa suonare per un attimo, in silenzio, tutti gli altri lettori, così poi partono anche da soli;
+// - la prima volta fa suonare per un attimo, in silenzio, tutti gli altri lettori, così poi partono anche da soli
+//   (i brani creati dopo partono comunque dentro a un tocco: "Inforna!", "Continua");
 // - se la musica che dovrebbe suonare è ferma perché il browser l'aveva rifiutata, la riavvia.
 let unlocked = false;
 export function unlockAudio() {
@@ -141,7 +151,7 @@ export function setMusic(value) {
 }
 
 export function sfx(name) {
-  if (muted || !ready) return;
+  if (!effectsOn || !ready) return;
   const p = players[name];
   if (!p) return;
   try {
@@ -150,10 +160,7 @@ export function sfx(name) {
   } catch {}
 }
 
-export function isMuted() { return muted; }
-
-export function setMuted(value) {
-  muted = value;
-  AsyncStorage.setItem(MUTE_KEY, value ? '1' : '0').catch(() => {});
-  syncMusic();
+export function setEffects(value) {
+  effectsOn = value;
+  AsyncStorage.setItem(EFFECTS_KEY, value ? '1' : '0').catch(() => {});
 }

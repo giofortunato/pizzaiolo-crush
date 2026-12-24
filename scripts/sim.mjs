@@ -4,6 +4,8 @@
 //   "attento" = sceglie la mossa che raccoglie più ingredienti richiesti (guarda una mossa avanti)
 // Dal 6° ordine conta anche il bollino "+2" (campanello), come nell'app: le sue mosse non valgono stelle.
 import { pathToFileURL } from 'node:url';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { LEVELS, COAL, COAL_TURNS } from '../src/data.js';
 import { BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_UNLOCK } from '../src/minigames.js';
 import {
@@ -89,13 +91,27 @@ export function game(lvl, smart, onEnd, idx = 0) {
   return done(lvl, got, st, grid) ? starsFor(Math.max(0, moves - extra), lvl.moves) : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Una riga della tabella. Il seme dipende solo dall'ordine: il risultato è lo stesso comunque si divida il lavoro.
+function row(i) {
+  const lvl = LEVELS[i];
+  seed = 12345 + i * 7919;
+  const run = (smart) => { let w = 0, s = 0; for (let g = 0; g < games; g++) { const st = game(lvl, smart, null, i); if (st) { w++; s += st; } } return [w / games, w ? s / w : 0]; };
+  const [lazy] = run(false), [smart, stars] = run(true);
+  const pct = (x) => (Math.round(x * 100) + '%').padStart(5);
+  return `${String(i + 1).padStart(2)} ${lvl.pizza.padEnd(22)} ${pct(lazy)}    ${pct(smart)}     ${stars.toFixed(1)}`;
+}
+
+if (!isMainThread && workerData === 'sim') parentPort.on('message', (i) => parentPort.postMessage([i, row(i)]));
+else if (isMainThread && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(`${games} partite per ordine\n`);
   console.log('ordine'.padEnd(26) + 'a caso   attento   stelle medie (attento)');
-  LEVELS.forEach((lvl, i) => {
-    const run = (smart) => { let w = 0, s = 0; for (let g = 0; g < games; g++) { const st = game(lvl, smart, null, i); if (st) { w++; s += st; } } return [w / games, w ? s / w : 0]; };
-    const [lazy] = run(false), [smart, stars] = run(true);
-    const pct = (x) => (Math.round(x * 100) + '%').padStart(5);
-    console.log(`${String(i + 1).padStart(2)} ${lvl.pizza.padEnd(22)} ${pct(lazy)}    ${pct(smart)}     ${stars.toFixed(1)}`);
-  });
+  // Gli ordini si dividono tra i processori (due restano liberi) e si stampano in fila.
+  const todo = LEVELS.map((_, i) => i), rows = [];
+  let printed = 0;
+  for (let n = Math.max(1, availableParallelism() - 2); n > 0; n--) {
+    const worker = new Worker(new URL(import.meta.url), { workerData: 'sim', argv: process.argv.slice(2) });
+    const feed = () => (todo.length ? worker.postMessage(todo.shift()) : worker.terminate());
+    worker.on('message', ([i, text]) => { rows[i] = text; while (rows[printed]) console.log(rows[printed++]); feed(); });
+    feed();
+  }
 }

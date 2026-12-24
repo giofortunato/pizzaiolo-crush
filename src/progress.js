@@ -8,8 +8,9 @@
 //   rush: record dell'Ora di punta
 //   mini: record dei mini giochi bonus
 //   daily: ultimo giorno in cui hai servito la pizza del giorno, e da quanti giorni di fila
+//   fails[i]: sconfitte di fila sull'ordine i (si azzerano servendolo), vedi "pazienza"
 //   current: la partita lasciata a metà, o null
-import { LEVELS, levelFor } from './data.js';
+import { N, LEVELS, levelFor } from './data.js';
 import { validGrid, plainCell } from './rules.js';
 import { MINIS } from './minigames.js';
 
@@ -30,7 +31,7 @@ const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
 export const emptyProgress = () => ({
   unlocked: 0, stars: {}, best: {}, coins: START_COINS,
-  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {}, mini: emptyMini(),
+  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {}, mini: emptyMini(), fails: {},
 });
 const emptyMini = () => ({ best: Object.fromEntries(Object.keys(MINIS).map((k) => [k, 0])) });
 
@@ -46,6 +47,29 @@ export function seeded(seed) {
   let s = (seed % 2147483646) + 1;
   return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 }
+
+// Un dado di cui si può salvare e riprendere lo stato (`state`, intero a 32 bit). Semi vicini danno serie diverse.
+export function dice(state) {
+  const roll = () => {
+    roll.state = (roll.state + 0x6d2b79f5) | 0;
+    let t = roll.state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  roll.state = state | 0;
+  return roll;
+}
+
+// La "fortuna" della pizza del giorno, uguale per tutti: un dado per colonna (in ogni colonna cadono gli stessi
+// ingredienti nello stesso ordine, qualunque mossa si faccia) e l'ultimo per tutto il resto (bollini, carbone, rimescolate).
+// `saved` riprende i dadi da dove erano rimasti, per una partita lasciata a metà.
+export function dailyLuck(seed, saved) {
+  const states = saved || Array.from({ length: N + 1 }, (_, i) => (seed % 1000003) * 1009 + i * 7919);
+  const all = states.map(dice);
+  return { cols: all.slice(0, N), any: all[N], states: () => all.map((d) => d.state) };
+}
+const isLuck = (a) => Array.isArray(a) && a.length === N + 1 && a.every((x) => Number.isInteger(x) && x === (x | 0));
 
 // L'ordine del giorno: uno degli ordini della mappa, scelto dalla data. `seed` genera la scacchiera di partenza.
 export function dailyLevel(key) {
@@ -97,6 +121,14 @@ export function recordMini(p, kind, points, stars) {
   return { record, gained: stars, progress: { ...p, coins: p.coins + stars, mini } };
 }
 
+// ---------- pazienza ----------
+// Chi perde tante volte di fila lo stesso ordine riceve qualche mossa in più: il cliente ha visto che ci tieni.
+// Come le altre mosse regalate non contano per stelle e bonus. [sconfitte di fila, mosse], dalla più generosa.
+export const PATIENCE = [[6, 5], [3, 3]];
+export const patience = (p, idx) => (PATIENCE.find(([n]) => (p.fails[idx] || 0) >= n) || [0, 0])[1];
+// Ordine perso (`n` = 1), o ripreso con la legna (`n` = -1: quella sconfitta non vale più).
+export const recordLoss = (p, idx, n = 1) => ({ ...p, fails: { ...p.fails, [idx]: Math.max(0, (p.fails[idx] || 0) + n) } });
+
 // ---------- salvataggio ----------
 function cleanMap(obj, ok) {
   const out = {};
@@ -123,6 +155,8 @@ function cleanCurrent(cur) {
     // campanelli già comparsi e mosse dall'ultimo: senza, ricaricando ne arriverebbero più del massimo
     bells: isCount(cur.bells) ? cur.bells : 0,
     sinceBell: isCount(cur.sinceBell) ? cur.sinceBell : 0,
+    // i dadi della pizza del giorno; senza (salvataggi vecchi) si riparte da quelli del mattino
+    ...(daily && isLuck(cur.luck) ? { luck: cur.luck } : {}),
     grid: cur.grid.map((row) => row.map(plainCell)),
   };
 }
@@ -159,6 +193,7 @@ export function sanitize(data) {
     daily: { last, streak: last && isCount(dl.streak) ? dl.streak : 0 },
     trophies: cleanTrophies(data.trophies),
     mini: cleanMini(data.mini),
+    fails: cleanMap(data.fails, isCount),
     current: cleanCurrent(data.current),
   };
 }
@@ -169,10 +204,11 @@ export function recordWin(p, idx, stars, score) {
   const record = score > (p.best[idx] || 0);
   const replay = (p.best[idx] || 0) > 0;
   const gained = Math.max(0, stars - (p.stars[idx] || 0)) + (record && replay ? RECORD_COINS : 0);
+  const { [idx]: _, ...fails } = p.fails; // servito: la prossima volta si riparte senza aiuti
   return {
     record, gained,
     progress: {
-      ...p,
+      ...p, fails,
       unlocked: Math.max(p.unlocked, idx + 1),
       stars: { ...p.stars, [idx]: Math.max(p.stars[idx] || 0, stars) },
       best: { ...p.best, [idx]: Math.max(p.best[idx] || 0, score) },

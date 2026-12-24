@@ -86,7 +86,7 @@ function Oven({ onEnd, level = 0, total = OVEN_ROUNDS }) {
       </View>
       <Pressable onPress={take} accessibilityRole="button" accessibilityLabel="Sforna la pizza" style={styles.oven}>
         <View style={{ width: size, height: size }}>
-          <Pizza size={size} lvl={MARGHERITA} got={full} spots={spots} seed={i} />
+          <Pizza size={size} lvl={MARGHERITA} got={full} spots={spots} />
           <Animated.View pointerEvents="none" style={[styles.tint, { width: size * 0.94, height: size * 0.94, borderRadius: size, opacity: raw, backgroundColor: '#fff6e6' }]} />
           <Animated.View pointerEvents="none" style={[styles.tint, { width: size * 0.94, height: size * 0.94, borderRadius: size, opacity: burnt, backgroundColor: '#2a1206' }]} />
         </View>

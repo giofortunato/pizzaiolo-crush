@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { View, Pressable, ActivityIndicator, StyleSheet, Animated, Image } from 'react-native';
-import { C, F } from './theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C, F, G } from './theme';
 import { Text } from './Text';
 import { CREDITS } from './music';
 import { Icon } from './icons';
+import Btn from './Btn';
+import Hearth from './Hearth';
+import { Counter } from './Scene';
+import { scaled } from './sheet';
 import { dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins } from './progress';
 import { qty, midName } from './words';
 
@@ -11,7 +16,7 @@ import { qty, midName } from './words';
 export function Loading() {
   return (
     <View style={styles.loading} accessibilityLabel="Caricamento">
-      <Icon name="pizza" size={72} />
+      <Icon name="pizza" size={84} />
       <ActivityIndicator color={C.saffron} />
       <Text style={styles.loadingT}>Accendo il forno…</Text>
     </View>
@@ -21,7 +26,7 @@ export function Loading() {
 const LOGO = require('../assets/brand/pizzaiolo-logo.png');
 const LOGO_RATIO = 1024 / 1180;
 
-// Schermata iniziale: logo con il pizzaiolo, pulsante per giocare e, se c'è ancora da servirla, la pizza del giorno.
+// Schermata iniziale: il pizzaiolo davanti al forno acceso; sul banco il pulsante per giocare e, se c'è ancora da servirla, la pizza del giorno.
 export default function Title({ layout, game, onPlay, onMap, onDaily }) {
   const enter = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
@@ -34,48 +39,46 @@ export default function Title({ layout, game, onPlay, onMap, onDaily }) {
   // La pizza del giorno si propone da chi ha servito il primo ordine in poi (prima non saprebbe ancora giocare).
   const p = game.progress, today = dayKey(), streak = dailyStreak(p, today);
   const daily = p.unlocked > 0 && !onDay && !dailyDone(p, today) ? dailyLevel(today).lvl : null;
-  const logoH = Math.min(layout.height * (daily ? 0.48 : 0.55), (layout.width - 32) / LOGO_RATIO, 560);
-  const big = layout.wide;
+  const { k } = layout, styles = sheet(k), insets = useSafeAreaInsets();
+  const logoH = Math.min(layout.height * (daily ? 0.48 : 0.52), (layout.width - 38) / LOGO_RATIO, 640), logoW = logoH * LOGO_RATIO;
+  const side = (layout.width - layout.colW) / 2, front = insets.bottom ? insets.bottom + 6 : layout.short ? 12 : 26;
 
   return (
     <View style={styles.wrap}>
-      <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
-        <Image
-          source={LOGO} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Pizzaiolo Pazzo"
-          style={{ height: logoH, width: logoH * LOGO_RATIO }}
-        />
-        <Text style={[styles.tag, big && styles.tagBig]}>Allinea gli ingredienti, servi i clienti.</Text>
-      </Animated.View>
+      <View style={styles.wall}>
+        <View style={styles.hearth}><Hearth w={Math.min(layout.width - 4, logoW * 1.1)} /></View>
+        <Animated.View style={{ marginBottom: -logoH * 0.012, opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
+          <Image source={LOGO} resizeMode="contain" fadeDuration={0} accessibilityRole="header" accessibilityLabel="Pizzaiolo Pazzo" style={{ height: logoH, width: logoW }} />
+        </Animated.View>
+      </View>
 
-      <View style={styles.btns}>
-        <Pressable
-          onPress={onPlay} accessibilityRole="button" accessibilityLabel={resume ? `Continua: ${game.lvl.pizza}` : 'Gioca'}
-          style={({ pressed }) => [styles.play, big && styles.playBig, pressed && styles.pressed]}
-        >
-          <Text style={[styles.playT, big && styles.playTBig]}>{resume ? 'Continua' : 'Gioca'}</Text>
-          {resume && <Text style={styles.playS}>{onDay ? `Pizza del giorno: ${game.lvl.pizza}` : `${game.lvl.pizza} per ${midName(game.lvl.who)}`}</Text>}
-        </Pressable>
+      <View style={[styles.counter, { paddingBottom: front - insets.bottom + 8 }]}>
+        <Counter side={side} below={insets.bottom} tiles={front} width={layout.width} warm />
+        <Text style={styles.tag}>Allinea gli ingredienti, servi i clienti.</Text>
+        <Btn
+          size="xl" onPress={onPlay} accessibilityLabel={resume ? `Continua: ${game.lvl.pizza}` : 'Gioca'} label={resume ? 'Continua' : 'Gioca'}
+          sub={resume ? (onDay ? `Pizza del giorno: ${game.lvl.pizza}` : `${game.lvl.pizza} per ${midName(game.lvl.who)}`) : null}
+        />
         {daily && (
           <Pressable
             onPress={onDaily} accessibilityRole="button"
             accessibilityLabel={`Pizza del giorno: ${daily.pizza}, da servire. ${streak > 0 ? `Serie di ${qty(streak, 'giorno', 'giorni')}` : `Vale ${dailyCoins(1)} gettoni`}`}
-            style={({ pressed }) => [styles.daily, big && styles.dailyBig, pressed && styles.dailyPressed]}
+            style={({ pressed }) => [styles.daily, pressed && styles.dailyPressed]}
           >
-            <Icon name="calendar" size={big ? 44 : 30} />
+            <Icon name="calendar" size={38 * k} />
             <View style={{ flexShrink: 1 }}>
-              <Text style={[styles.dailyT, big && styles.dailyTBig]}>Pizza del giorno: {daily.pizza}</Text>
-              <Text style={[styles.dailyS, big && styles.dailySBig]}>{streak > 0 ? `Serie: ${qty(streak, 'giorno', 'giorni')}. Vale` : 'Uguale per tutti, vale'} {dailyCoins(streak + 1)} gettoni.</Text>
+              <Text style={styles.dailyT}>Pizza del giorno: {daily.pizza}</Text>
+              <Text style={styles.dailyS}>{streak > 0 ? `Serie: ${qty(streak, 'giorno', 'giorni')}. Vale` : 'Uguale per tutti, vale'} {dailyCoins(streak + 1)} gettoni.</Text>
             </View>
           </Pressable>
         )}
         {resume && (
           <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" style={styles.link}>
-            <Text style={[styles.linkT, big && styles.linkTBig]}>Tutti gli ordini</Text>
+            <Text style={styles.linkT}>Tutti gli ordini</Text>
           </Pressable>
         )}
+        <Text style={styles.credits}>{CREDITS}</Text>
       </View>
-
-      <Text style={styles.credits}>{CREDITS}</Text>
     </View>
   );
 }
@@ -84,26 +87,18 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   loadingT: { color: C.cream, fontSize: 16, opacity: 0.8 },
 
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingHorizontal: 16, paddingVertical: 12 },
-  tag: { color: C.saffron, fontFamily: F.bodyBold, fontSize: 15, marginTop: 4, textAlign: 'center' },
-  tagBig: { fontSize: 20 },
-  btns: { alignItems: 'center', gap: 6 },
-  play: { backgroundColor: C.tomato, borderRadius: 22, paddingHorizontal: 54, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 6, borderBottomColor: C.tomatoDark, minWidth: 220 },
-  playBig: { paddingHorizontal: 80, paddingVertical: 18, minWidth: 320 },
-  pressed: { transform: [{ translateY: 4 }], borderBottomWidth: 2 },
-  playT: { color: '#fff', fontFamily: F.display, fontSize: 30, letterSpacing: 0.5 },
-  playTBig: { fontSize: 40 },
-  playS: { color: '#fff', fontFamily: F.body, fontSize: 13, opacity: 0.9, marginTop: -2, textAlign: 'center' },
-  // Come la comanda della pizza del giorno nella schermata Ordini.
-  daily: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 380, backgroundColor: C.cream, borderRadius: 16, paddingVertical: 8, paddingLeft: 12, paddingRight: 16, marginTop: 8, borderBottomWidth: 4, borderBottomColor: C.creamDark },
-  dailyBig: { maxWidth: 520, gap: 14, paddingVertical: 12, paddingLeft: 18, paddingRight: 22, marginTop: 14 },
-  dailyTBig: { fontSize: 22 },
-  dailySBig: { fontSize: 16, lineHeight: 21 },
-  dailyPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
-  dailyT: { color: C.wood, fontFamily: F.display, fontSize: 16 },
-  dailyS: { color: C.wood, fontFamily: F.body, fontSize: 12.5, opacity: 0.8, lineHeight: 16 },
-  link: { padding: 6 },
-  linkT: { color: C.cream, fontFamily: F.body, fontSize: 14, opacity: 0.75, textDecorationLine: 'underline' },
-  linkTBig: { fontSize: 18 },
-  credits: { color: C.cream, fontFamily: F.body, fontSize: 10.5, opacity: 0.4, textAlign: 'center' },
+  wrap: { flex: 1 },
+  wall: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  hearth: { position: 'absolute', left: -200, right: -200, bottom: 0, alignItems: 'center' },
+  counter: { alignItems: 'center', gap: 12, paddingTop: 20, paddingHorizontal: 16 },
+  tag: { color: C.wood, fontFamily: F.bodyBold, fontSize: 15.5, textAlign: 'center' },
+  // Un biglietto di carta appoggiato sul marmo.
+  daily: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 380, backgroundColor: C.cream, backgroundImage: G.paper, borderRadius: 5, paddingVertical: 8, paddingLeft: 11, paddingRight: 16, marginTop: 4, transform: [{ rotate: '-0.7deg' }], boxShadow: '0 4px 7px rgba(60,30,10,.4)' },
+  dailyPressed: { transform: [{ translateY: 2 }, { rotate: '-0.7deg' }], boxShadow: '0 1px 3px rgba(60,30,10,.4)' },
+  dailyT: { color: C.wood, fontFamily: F.display, fontSize: 16.5 },
+  dailyS: { color: C.wood, fontFamily: F.body, fontSize: 12.5, opacity: 0.85, lineHeight: 16 },
+  link: { padding: 4 },
+  linkT: { color: C.wood, fontFamily: F.bodyBold, fontSize: 14.5, opacity: 0.8, textDecorationLine: 'underline' },
+  credits: { color: C.wood, fontFamily: F.body, fontSize: 10.5, opacity: 0.75, textAlign: 'center' },
 });
+const sheet = scaled(styles);

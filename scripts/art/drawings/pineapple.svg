@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g>
+    <path d="M50 38 L34 8 L45 20 L50 2 L55 20 L66 8 Z" fill="#2f8f4e" stroke="#3b2417" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="50" cy="64" rx="27" ry="31" fill="#f4b942" stroke="#3b2417" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M36 42 L42 49 L48 42" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M52 42 L58 49 L64 42" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 55 L34 62 L40 55" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44 55 L50 62 L56 55" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 55 L66 62 L72 55" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 68 L42 75 L48 68" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M52 68 L58 75 L64 68" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44 81 L50 88 L56 81" stroke="#b9780f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

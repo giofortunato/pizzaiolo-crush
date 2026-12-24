@@ -22,6 +22,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAn
 // esci dall'ora di punta, ricominci, apri un altro ordine. Vedi Game.tick e Game.guard.
 const CANCEL = new Error('partita cambiata');
 const TALK_MS = 2400;
+const POPS = 16;       // oltre questi pezzi in un colpo (una Pala, più Forni) niente scoppi: bastano le vampate
 const EDGE_MS = 1500; // vedi edgeSwipe
 const near = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
 
@@ -741,19 +742,19 @@ export class Game {
     else if (pala && !st.pala) this.say('Una Pala! Scambiala con un ingrediente: li prende tutti.', null, false, 5000);
 
     let pine = 0, sr = 0, scc = 0;
-    const flown = {};
+    const flown = {}, n = removed.length;
     for (const { x: t, r, c } of removed) {
       if (wanted(t.t) && (flown[t.t] || 0) < 2) {
         flown[t.t] = (flown[t.t] || 0) + 1;
         this.fx({ kind: 'fly', t: t.t, r, c });
       }
+      if (n <= POPS) this.fx({ kind: 'pop', r, c });
       this.collect(t.t);
       if (t.t === COAL) this.coalHit = true;
       if (t.t === 6) pine++;
       sr += r; scc += c;
       this.pop(t);
     }
-    const n = removed.length;
     const pts = n * 10 * combo;
     this.score += pts;
     if (n) { this.fx({ kind: 'float', text: '+' + pts, r: sr / n, c: scc / n }); haptic('light'); if (!created.length && !fired) sfx('pop' + Math.min(combo, 4)); }

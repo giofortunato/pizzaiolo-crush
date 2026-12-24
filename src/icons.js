@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Svg, { G, Path, Circle, Ellipse, Rect } from 'react-native-svg';
 
 // Icone disegnate del gioco: niente emoji, così sono uguali su iPhone, Android e web.
@@ -418,11 +419,13 @@ const burst = () => (
     <Path d={starPath(50, 50, 26, 13)} fill="#d6402b" />
   </G>
 );
+// La mano porta la sua ombra: sul web quella delle viste è un quadrato, e la mano passa sopra tessere dello stesso colore.
+const HAND = 'M42 92 C30 88 22 76 22 64 L22 52 C22 46 30 45 32 50 L33 54 L33 16 C33 9 44 9 44 16 L44 44 L44 41 C44 35 54 35 54 41 L54 46 C54 40 64 40 64 46 L64 50 C64 45 74 45 74 51 L74 72 C74 84 66 92 54 92 Z';
 const hand = () => (
-  <Path
-    d="M42 92 C30 88 22 76 22 64 L22 52 C22 46 30 45 32 50 L33 54 L33 16 C33 9 44 9 44 16 L44 44 L44 41 C44 35 54 35 54 41 L54 46 C54 40 64 40 64 46 L64 50 C64 45 74 45 74 51 L74 72 C74 84 66 92 54 92 Z"
-    fill={CREAM} {...out}
-  />
+  <G>
+    <Path d={HAND} transform="translate(4 5)" fill="#000" stroke="#000" strokeWidth={SW} strokeLinejoin="round" opacity={0.3} />
+    <Path d={HAND} fill="#fff" {...out} />
+  </G>
 );
 const calendar = () => (
   <G>
@@ -513,6 +516,21 @@ const gear = () => (
   </G>
 );
 
+// Tessera del Forno (nata da 4 in fila): l'ingrediente nella bocca accesa del forno, con le frecce verso i bordi
+// che brucerà: `dir` 'row' = destra e sinistra, 'col' = sopra e sotto. È un disegno solo, così l'ordine dei livelli è uguale ovunque.
+export const Forno = memo(function Forno({ t, dir, size }) {
+  const draw = INGREDIENTS[t], k = 0.72;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" pointerEvents="none">
+      <Circle cx={50} cy={50} r={40} fill="#fff0cf" stroke="#ffd23f" strokeWidth={5} />
+      <G transform={`translate(${50 - 50 * k} ${50 - 50 * k}) scale(${k})`}>{draw && draw()}</G>
+      <G transform={dir === 'col' ? 'rotate(90 50 50)' : undefined}>
+        <Path d="M17 34 L2 50 L17 66 Z M83 34 L98 50 L83 66 Z" fill="#fff" {...out} strokeWidth={5} />
+      </G>
+    </Svg>
+  );
+});
+
 export const ICON = {
   pizza, pala, dough, coal, knife, fork, logs, coin, star, starEmpty, check, bell, lock, fire, flour, burst, hand, calendar, timer,
   pause, map, orders, book, trophy, soundOn, soundOff, music, vibrate, gear,
@@ -520,7 +538,7 @@ export const ICON = {
 INGREDIENTS.forEach((f, i) => { ICON['ing' + i] = f; });
 
 // Icona da sola. `name` è una chiave di ICON oppure il numero di un ingrediente.
-export function Icon({ name, size = 24, style }) {
+export const Icon = memo(function Icon({ name, size = 24, style }) {
   const draw = typeof name === 'number' ? INGREDIENTS[name] : ICON[name];
   if (!draw) return null;
   return (
@@ -528,4 +546,4 @@ export function Icon({ name, size = 24, style }) {
       {draw()}
     </Svg>
   );
-}
+});

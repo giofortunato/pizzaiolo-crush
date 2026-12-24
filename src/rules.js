@@ -46,32 +46,30 @@ export function swapCells(grid, r1, c1, r2, c2) {
   const a = grid[r1][c1]; grid[r1][c1] = grid[r2][c2]; grid[r2][c2] = a;
 }
 
+// Scambiare queste due celle vicine ha effetto? Sì se una è una Pala, se sono due speciali o se nasce una fila.
+export function isMove(grid, r1, c1, r2, c2) {
+  const a = grid[r1] && grid[r1][c1], b = grid[r2] && grid[r2][c2];
+  if (!canMove(a) || !canMove(b)) return false;
+  if (a.sp === 'bomb' || b.sp === 'bomb' || (a.sp && b.sp)) return true;
+  swapCells(grid, r1, c1, r2, c2);
+  const ok = findMatches(grid).length > 0;
+  swapCells(grid, r1, c1, r2, c2);
+  return ok;
+}
+
 // Tutte le coppie di celle adiacenti che si possono scambiare con effetto.
 export function findMoves(grid, onlyFirst = false) {
   const out = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const a = grid[r][c];
     if (!canMove(a)) continue;
-    if (a.sp === 'bomb') {
-      for (const [dr, dc] of DIRS) {
-        const r2 = r + dr, c2 = c + dc;
-        if (r2 < 0 || r2 >= N || c2 < 0 || c2 >= N || !canMove(grid[r2][c2])) continue;
-        out.push([[r, c], [r2, c2]]);
-        if (onlyFirst) return out;
-      }
-      continue;
-    }
-    for (const [dr, dc] of [[0, 1], [1, 0]]) {
-      const r2 = r + dr, c2 = c + dc;
-      if (r2 >= N || c2 >= N) continue;
-      const b = grid[r2][c2];
-      if (!canMove(b) || b.sp === 'bomb') continue; // la Pala è già contata dalla sua cella
-      // due Forni vicini si possono sempre scambiare: fanno la croce
-      if (a.sp && b.sp) { out.push([[r, c], [r2, c2]]); if (onlyFirst) return out; continue; }
-      swapCells(grid, r, c, r2, c2);
-      const ok = findMatches(grid).length > 0;
-      swapCells(grid, r, c, r2, c2);
-      if (ok) { out.push([[r, c], [r2, c2]]); if (onlyFirst) return out; }
+    const bomb = a.sp === 'bomb';
+    for (const [dr, dc] of bomb ? DIRS : [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc, b = grid[r2] && grid[r2][c2];
+      if (!b || (!bomb && b.sp === 'bomb')) continue; // la Pala è già contata dalla sua cella
+      if (!isMove(grid, r, c, r2, c2)) continue;
+      out.push([[r, c], [r2, c2]]);
+      if (onlyFirst) return out;
     }
   }
   return out;
@@ -79,6 +77,46 @@ export function findMoves(grid, onlyFirst = false) {
 
 // Una mossa valida qualsiasi, o null.
 export function findMove(grid) { return findMoves(grid, true)[0] || null; }
+
+// Quanto serve all'ordine una mossa, guardando solo il primo effetto (quello che si capisce a occhio, senza le cadute):
+// un punto per ingrediente richiesto, due per carbone tolto, impasto da cuocere colpito, bollino preso
+// e per ogni Forno o Pala che il cliente vuole vedere. Zero = mossa valida ma inutile.
+export function moveValue(grid, [[r1, c1], [r2, c2]], lvl, got = {}, made = {}) {
+  const g = grid.map((row) => row.map((x) => x && plainCell(x)));
+  const left = (t) => (lvl.need[t] || 0) - (got[t] || 0);
+  const a = g[r1][c1], b = g[r2][c2];
+  swapCells(g, r1, c1, r2, c2);
+  const combo = comboClear(g, a, b, () => 0);
+  const groups = combo ? [] : findMatches(g);
+  const clear = new Set(combo ? combo.keys : groups.flatMap((m) => m.cells.map(([r, c]) => keyOf(r, c))));
+  const create = combo ? new Map() : planSpecials(groups, (r, c) => g[r][c] === a || g[r][c] === b);
+  const res = clearStep(g, clear, create, (t) => left(t) > 0);
+  const took = {};
+  let v = 0;
+  for (const x of [...res.removed.map((k) => k.x), ...res.created]) if (x.bell) v += 2;
+  for (const { x } of res.removed) {
+    if (x.t === COAL || (x.t === DOUGH && lvl.cook)) v += 2;
+    if (!isIng(x)) continue;
+    took[x.t] = (took[x.t] || 0) + 1;
+    if (took[x.t] <= left(x.t)) v++;
+  }
+  if (lvl.cook) v += 2 * res.damaged.length;
+  if (lvl.make) for (const k of ['fire', 'pala']) {
+    const n = res.created.filter((x) => (x.sp === 'bomb') === (k === 'pala')).length;
+    v += 2 * Math.max(0, Math.min(n, (lvl.make[k] || 0) - (made[k] || 0)));
+  }
+  return v;
+}
+
+// Mossa da suggerire: una a caso tra quelle che servono all'ordine (se nessuna serve, una valida qualsiasi).
+// `best`: la più utile di tutte, per la mano che guida la prima partita. null se non ci sono mosse.
+export function usefulMove(grid, lvl, got, made, { best = false, rnd = Math.random } = {}) {
+  const moves = findMoves(grid).map((m) => ({ m, v: moveValue(grid, m, lvl, got, made) }));
+  if (!moves.length) return null;
+  if (best) return moves.reduce((a, b) => (b.v > a.v ? b : a)).m;
+  const good = moves.filter((x) => x.v > 0), list = good.length ? good : moves;
+  return list[Math.floor(rnd() * list.length)].m;
+}
 
 // Quali tessere speciali nascono da questi gruppi: Map cella -> 'row' | 'col' | 'bomb'.
 // 4 in fila = Forno (riga o colonna), 5 in fila o incrocio a L/T = Pala.

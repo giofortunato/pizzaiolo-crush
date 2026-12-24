@@ -35,11 +35,18 @@ npx eas-cli@latest update --channel preview --environment preview --message "cos
 
 Poi apri **Expo Go** con lo stesso account: il progetto compare nell'elenco, con l'ultimo aggiornamento del ramo `preview`.
 
+Chi prova l'app da TestFlight o da Google Play riceve gli aggiornamenti del ramo `production` (stesso comando, con
+`--channel production --environment production`), finché non cambia la parte nativa.
+
 ## Musica
 
 Sulla schermata iniziale e nella schermata Ordini suona la musica del menu; in partita parte quella della pizza
-quando inforni e si ferma a pizza finita. È accesa di
-serie e si spegne dall'interruttore con la nota. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
+quando inforni e si ferma a pizza finita. È accesa di serie. Effetti, musica e vibrazione si spengono ognuno per conto
+suo, dalle impostazioni della schermata Ordini o dalla pausa; l'altoparlante in partita zittisce tutto e poi riaccende
+quello che era acceso.
+
+Sul telefono i brani sono dentro l'app. Sul web all'avvio si scarica solo quello del menu, gli altri quando si apre un
+ordine che li usa. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
 
 Gli umori vanno a blocchi di ordini vicini, così la musica non cambia a ogni pizza:
 
@@ -82,7 +89,9 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 | File | Cosa fa |
 |---|---|
 | `App.js` | Avvio, passaggio Ordini ↔ partita, schermata di gioco e finestre (inizio, ripresa, vittoria, sconfitta) |
+| `src/Title.js` | Schermata iniziale: gioca o continua, pizza del giorno |
 | `src/Map.js` | Schermata Ordini (la "mappa"): ordini con stelle e record, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
+| `src/Settings.js` | Interruttori di effetti, musica e vibrazione (schermata Ordini e pausa) |
 | `src/Book.js` | Ricettario: pizze servite (disegnate, con stelle e record) e traguardi |
 | `src/minigames.js` | Regole dei mini giochi: giri, punteggio, stelle, quando parte il bonus |
 | `src/MiniGame.js` | Schermata dei mini giochi, forno e comanda, giro veloce del campanello |
@@ -93,12 +102,14 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 | `src/progress.js` | Progressi (stelle, record, gettoni, statistiche, serie giornaliera) e controllo dei salvataggi |
 | `src/sound.js`, `src/haptic.js`, `src/motion.js` | Effetti e musica, vibrazione, "riduci movimento" |
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
+| `src/layout.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet; testo che segue la dimensione scelta sul telefono, con un massimo |
+| `src/words.js` | Plurali e accordi dei testi ("un'Ortolana", "un Calzone") |
 | `src/Board.js` | Griglia animata (`Animated` + `PanResponder`), effetti forno e punteggi |
 | `src/Pizza.js` | Pizza disegnata con `react-native-svg` che si compone durante la partita |
 | `src/icons.js` | Icone disegnate in SVG (ingredienti, ostacoli, attrezzi, pulsanti): niente emoji |
 | `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) |
 | `src/data.js` | Ingredienti, livelli e frasi dei clienti: **qui si aggiungono nuovi ordini** |
-| `test/` | Test di regole e progressi |
+| `test/` | Test di regole, progressi e motore (`engine.js` gira senza telefono, con tempo accelerato) |
 | `scripts/sim.mjs` | Simulatore: gioca ogni ordine centinaia di volte per tarare la difficoltà |
 | `scripts/make-sounds.py` | Genera gli effetti sonori (sintetizzati) |
 | `src/music.js` | Brani di sottofondo per umore e crediti |
@@ -106,10 +117,13 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 ## Regole
 
 - Allinea 3 o più ingredienti uguali.
-- **4 in fila → Forno**: brucia un'intera riga o colonna.
+- **4 in fila → Forno**: brucia un'intera riga o colonna; le frecce sulla tessera dicono quale.
 - **5 in fila, a L o a T → Pala**: scambiala con un ingrediente per prenderli tutti. Due pale insieme svuotano la griglia.
 - Completi l'ordine prima di finire le mosse e le mosse avanzate diventano punti bonus e stelle (da 1 a 3):
-  3 stelle se avanzi almeno il 45% delle mosse di partenza, 2 dal 15%.
+  3 stelle se avanzi almeno il 45% delle mosse di partenza, 2 dal 15%. Nel gran finale ogni mossa avanzata accende un
+  Forno: è solo spettacolo (il risultato è già salvato) e si salta con un tocco.
+- Una mossa fatta mentre i pezzi cadono non va persa: parte appena la scacchiera è ferma.
+- Se stai fermo 5 secondi due tessere ondeggiano: è una mossa che serve all'ordine, non una qualsiasi.
 - **Ingredienti infarinati** (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
 - **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno) per cuocerlo.
 - **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno) lo toglie.
@@ -118,11 +132,15 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
   o vedere **Forni o Pale accesi** (Würstel e patatine, Frutti di mare, Pizza del Nonno). Si leggono sulla comanda.
 - **Due speciali insieme**: Forno + Forno fa una croce, Pala + Forno trasforma in Forni tutti gli ingredienti di quel tipo.
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
-  due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse:
+  due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse e non
+  fanno allargare il carbone:
   Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
 - **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (13, in `TROPHIES` di
   `src/progress.js`): ognuno dà gettoni una volta sola, e si vedono a fine partita quando li raggiungi.
-- **Pizza del giorno**: stesso ordine e stessa scacchiera di partenza per tutti; servirla ogni giorno allunga la serie.
+- **Cliente paziente**: dopo 3 sconfitte di fila sullo stesso ordine regala 3 mosse, dopo 6 ne regala 5. Come quelle della
+  Legna non contano per stelle e bonus, e servito l'ordine si riparte da zero (`PATIENCE` in `src/progress.js`).
+- **Pizza del giorno**: stesso ordine, stessa scacchiera e stessa fortuna per tutti: in ogni colonna cadono gli stessi
+  ingredienti nello stesso ordine, anche se chiudi il gioco e riprendi. Servirla ogni giorno allunga la serie.
 - **Ora di punta** (dopo 3 ordini): 60 secondi, niente ordine, solo punti.
 - **Campanello** (dopo il 5° ordine): ogni tanto un ingrediente ha un bollino rosso "+2". Mettendolo in fila dà subito
   2 mosse in più (non contano per stelle e bonus, come quelle della Legna). Se è proprio lui a chiudere l'ordine, vale
@@ -136,13 +154,13 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 ## Test e difficoltà
 
 ```bash
-npm test          # regole e progressi (node:test, nessuna dipendenza in più)
-npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocando con attenzione
+npm test          # regole, progressi e motore (node:test, nessuna dipendenza in più)
+npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocando con attenzione (circa 20 secondi)
 ```
 
 Quando aggiungi o modifichi un ordine in `src/data.js`, lancia `npm run sim` e regola `moves`
 finché la percentuale "a caso" scende piano piano da un ordine al successivo.
-Il simulatore conta anche il bollino "+2" dal 6° ordine. Curva di riferimento "a caso": da ~99% (ordine 1)
+Il simulatore conta anche il bollino "+2" dal 6° ordine, non le mosse regalate dal cliente paziente. Curva di riferimento "a caso": da ~99% (ordine 1)
 a ~50% (12), ~30% (20), ~20% (25-29) e sotto il 10% per la Pizza dello Chef, che chiude il primo giro.
 
 ## Prossimi passi possibili
@@ -150,4 +168,3 @@ a ~50% (12), ~30% (20), ~20% (25-29) e sotto il 10% per la Pizza dello Chef, che
 - Classifica della pizza del giorno per città (serve un backend)
 - Ostacolo fisso sulla scacchiera ("cella bruciata"): richiede una gravità diversa
 - Altri obiettivi (cliente allergico, punteggio minimo)
-- Build per gli store con EAS Build

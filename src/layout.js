@@ -11,6 +11,7 @@ export function useLayout() {
   return {
     width, height, wide, colW, boardW,
     short: height < 700,            // telefoni bassi (iPhone SE): finestre più compatte
+    textMax: height < 700 ? 1.12 : height < 800 ? 1.2 : 1.35, // ingrandimento massimo del testo dove non si scorre (vedi Text.js)
     pizza: wide ? 150 : 104,        // pizza sotto la scacchiera: almeno così, di più se c'è spazio
     pizzaMax: wide ? 230 : 180,
     pizzaFinal: wide ? 260 : 190,   // pizza nella finestra di vittoria

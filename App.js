@@ -5,10 +5,9 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
-import Svg, { Defs, RadialGradient, Stop, Rect, Path, Line } from 'react-native-svg';
 import { Game } from './src/engine';
 import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS, levelFor } from './src/data';
-import { C, F } from './src/theme';
+import { C, F, G } from './src/theme';
 import { Text, TextMax } from './src/Text';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
 import Pizza from './src/Pizza';
@@ -18,11 +17,16 @@ import Book from './src/Book';
 import MiniGame, { QuickMini } from './src/MiniGame';
 import { MINIS } from './src/minigames';
 import Title, { Loading } from './src/Title';
+import Btn, { Enamel } from './src/Btn';
+import { Backdrop, Counter, Perforation, Rail, RailShade, TicketEdge } from './src/Scene';
+import { Head, Plate, Served, Sign } from './src/Window';
+import { preload } from './src/preload';
 import { loadProgress, saveProgress } from './src/save';
 import { initSound, setEffects, setMusic, playMusic, stopMusic } from './src/sound';
 import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
+import { scaled } from './src/sheet';
 import { dailyStreak, dailyDone, untilTomorrow } from './src/progress';
 import { Icon } from './src/icons';
 import { Avatar } from './src/avatars';
@@ -36,42 +40,6 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-// Luce calda del forno dietro la scacchiera.
-const OvenGlow = memo(function OvenGlow({ width, height }) {
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <RadialGradient id="glow" cx="50%" cy="42%" rx="60%" ry="45%">
-          <Stop offset="0" stopColor={C.ovenGlow} stopOpacity="1" />
-          <Stop offset="1" stopColor={C.oven} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width={width} height={height} fill="url(#glow)" />
-    </Svg>
-  );
-});
-
-// Bordo inferiore della comanda: dentelli di carta strappata.
-const TicketEdge = memo(function TicketEdge({ width }) {
-  const n = Math.max(8, Math.round(width / 14)), w = width / n, h = 7;
-  let d = `M0 0 L${width} 0`;
-  for (let i = n; i > 0; i--) d += ` L${(i - 0.5) * w} ${h} L${(i - 1) * w} 0`;
-  return (
-    <Svg width={width} height={h} style={{ marginTop: -1 }} pointerEvents="none">
-      <Path d={d + ' Z'} fill={C.cream} />
-    </Svg>
-  );
-});
-
-// Linea tratteggiata dove si strappa la comanda.
-const Perforation = memo(function Perforation({ width }) {
-  return (
-    <Svg width={width} height={2} pointerEvents="none">
-      <Line x1={0} y1={1} x2={width} y2={1} stroke={C.creamDark} strokeWidth={2} strokeDasharray="5 4" />
-    </Svg>
-  );
-});
 
 // Misura un elemento rispetto alla finestra; serve per far volare gli ingredienti fino alla pizza.
 function useBox() {
@@ -97,7 +65,7 @@ function Fly({ e, from, to, onLand }) {
   const translateY = v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: arc.map((a, i) => from.y + (to.y - from.y) * (i / 4) - lift * a) });
   const scale = v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.35, 0.45] });
   return (
-    <Animated.View style={[styles.fly, { transform: [{ translateX }, { translateY }, { scale }] }]}><Icon name={e.t} size={30} /></Animated.View>
+    <Animated.View style={[styles.fly, { transform: [{ translateX }, { translateY }, { scale }] }]}><Icon name={e.t} size={34} /></Animated.View>
   );
 }
 
@@ -132,8 +100,15 @@ function useBump(value, big, enabled = true) {
   return sc;
 }
 
+// Gli stili di questo file alla misura dello schermo, e di quanto sono ingranditi (serve per le icone).
+function useSheet() {
+  const { k } = useLayout();
+  return [sheet(k), k];
+}
+
 // Contamosse (o secondi, nell'ora di punta): salta a ogni cambio, pulsa quando ne restano pochi.
 function Moves({ moves, low, label = 'mosse' }) {
+  const [styles] = useSheet();
   const bump = useBump(moves);
   const pulse = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
@@ -150,38 +125,41 @@ function Moves({ moves, low, label = 'mosse' }) {
       accessible accessibilityLabel={`${moves} ${label} rimaste`}
       style={[styles.moves, low && styles.movesLow, { transform: [{ scale: Animated.multiply(bump, pulse) }] }]}
     >
-      <Text style={styles.movesN}>{moves}</Text>
-      <Text style={styles.movesL}>{label}</Text>
+      <Enamel r={14} />
+      <Text style={[styles.movesN, low && styles.movesInk]}>{moves}</Text>
+      <Text style={[styles.movesL, low && styles.movesInk]}>{label}</Text>
     </Animated.View>
   );
 }
 
 const Goal = memo(function Goal({ icon, name, left, small }) {
+  const [styles, k] = useSheet();
   const sc = useBump(left, left === 0);
   return (
     <Animated.View
       accessible accessibilityLabel={left ? `${name}: ne mancano ${left}` : `${name}: fatto`}
       style={[styles.goal, small && styles.goalSmall, !left && styles.goalDone, { transform: [{ scale: sc }] }]}
     >
-      <Icon name={icon} size={small ? 19 : 22} />
-      {left ? <Text style={[styles.goalN, small && styles.goalNSmall]}>{left}</Text> : <Icon name="check" size={small ? 12 : 14} />}
+      <Icon name={icon} size={(small ? 21 : 27) * k} />
+      {left ? <Text style={[styles.goalN, small && styles.goalNSmall]}>{left}</Text> : <Icon name="check" size={(small ? 12 : 14) * k} />}
     </Animated.View>
   );
 });
 
 // Traguardi appena raggiunti, nelle finestre di fine partita.
 function Won({ list }) {
+  const [styles, k] = useSheet();
   if (!list || !list.length) return null;
   return (
     <View style={styles.wonBox}>
       {list.map((t, i) => (
         <Pop key={t.id} delay={900 + i * 250} style={styles.wonRow}>
-          <Icon name={t.icon} size={28} />
+          <Icon name={t.icon} size={34 * k} />
           <View style={{ flex: 1 }}>
             <Text style={styles.wonL}>Traguardo raggiunto</Text>
             <Text style={styles.wonT}>{t.name}</Text>
           </View>
-          <Text style={styles.reward}>+{t.coins}</Text><Icon name="coin" size={20} />
+          <Text style={styles.reward}>+{t.coins}</Text><Icon name="coin" size={24 * k} />
         </Pop>
       ))}
     </View>
@@ -190,10 +168,11 @@ function Won({ list }) {
 
 // Il cliente fa un saltello quando parla.
 function Face({ face, talking }) {
+  const [styles, k] = useSheet();
   const sc = useBump(talking, true, !!talking);
   return (
     <Animated.View style={[styles.faceWrap, { transform: [{ scale: sc }] }]}>
-      <Avatar id={face} size={48} />
+      <Avatar id={face} size={48 * k} />
     </Animated.View>
   );
 }
@@ -213,6 +192,7 @@ function Root() {
   const [, rerender] = useReducer((x) => x + 1, 0);
   const [game] = useState(() => new Game(() => rerender(), saveProgress));
   const [ready, setReady] = useState(false);
+  const [artReady, setArtReady] = useState(false);
   const [screen, setScreen] = useState('title');
   const [mini, setMini] = useState(null); // mini gioco bonus aperto (il suo tipo)
   const [effects, setEffectsState] = useState(true);
@@ -221,12 +201,12 @@ function Root() {
   const [haptics, setHapticsState] = useState(true);
   const [fontsLoaded, fontError] = useFonts({ LilitaOne_400Regular, Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold });
   const layout = useLayout();
-  const { width, height } = layout;
 
   // All'avvio si carica il salvataggio; un ordine lasciato a metà si riprende dalla schermata iniziale.
   useEffect(() => {
     let alive = true;
     initSound().then((snd) => { if (alive) { setEffectsState(snd.effects); setMusicState(snd.music); } });
+    preload().then(() => { if (alive) setArtReady(true); });
     initHaptics().then((on) => { if (alive) setHapticsState(on); });
     // Rispetta "Riduci movimento" delle impostazioni di accessibilità.
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { motion.reduce = !!on; }).catch(() => {});
@@ -259,7 +239,7 @@ function Root() {
   }, [ready, screen, game]);
 
   // Se i font non arrivano (es. senza rete sul web) si parte lo stesso con quelli di sistema.
-  if (!ready || (!fontsLoaded && !fontError)) return <View style={styles.root}><Loading /></View>;
+  if (!ready || !artReady || (!fontsLoaded && !fontError)) return <View style={styles.root}><Loading /></View>;
 
   const settings = {
     effects, music, haptics,
@@ -294,7 +274,7 @@ function Root() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <OvenGlow width={width} height={height} />
+      <Backdrop table={screen === 'book'} />
       {screen === 'title' ? (
         <View style={{ flex: 1, width: layout.colW }}>
           <TextMax.Provider value={layout.textMax}>
@@ -315,9 +295,9 @@ function Root() {
       ) : screen === 'mini' && mini ? (
         <View style={{ flex: 1, width: layout.colW }}><MiniGame key={mini} kind={mini} game={game} onDone={closeMini} /></View>
       ) : screen === 'book' ? (
-        <View style={{ flex: 1, width: layout.colW }}><Book game={game} onBack={() => setScreen('map')} cols={layout.mapCols} /></View>
+        <View style={{ flex: 1, width: layout.colW }}><Book game={game} onBack={() => setScreen('map')} layout={layout} /></View>
       ) : (
-        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} onBook={() => setScreen('book')} settings={settings} cols={layout.mapCols} /></View>
+        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} onBook={() => setScreen('book')} settings={settings} layout={layout} /></View>
       )}
     </SafeAreaView>
   );
@@ -335,8 +315,10 @@ function GameScreen({ game, onMap, onMini, settings }) {
     Animated.spring(pizzaScale, { toValue: 1, speed: 20, bounciness: 10, useNativeDriver: true }).start();
   };
 
-  const layout = useLayout();
-  const { boardW } = layout;
+  const layout = useLayout(), insets = useSafeAreaInsets(), [styles, k] = useSheet();
+  const { boardW } = layout, side = (layout.width - layout.colW) / 2 + 12; // `side`: quanto manca dal contenuto al bordo dello schermo
+  // Riggiole sul fronte del banco: occupano la striscia in fondo, dove i telefoni hanno la barra; sugli schermi bassi non c'è posto.
+  const front = insets.bottom ? insets.bottom + 4 : layout.short ? 0 : 16;
   const lvl = game.lvl;
   const talk = game.talk;
   const rush = game.mode === 'rush';
@@ -354,7 +336,7 @@ function GameScreen({ game, onMap, onMini, settings }) {
   return (
     <>
       <TextMax.Provider value={layout.textMax}>
-      <View ref={layerRef} onLayout={onLayerLayout} style={[styles.app, { width: layout.colW }]}>
+      <View ref={layerRef} onLayout={onLayerLayout} style={[styles.app, { width: layout.colW, paddingHorizontal: 12, paddingTop: 6, gap: layout.short ? 8 : 10 }]}>
         {/* In partita niente titolo: a sinistra i punti, a destra i comandi. */}
         <View style={styles.header}>
           <View style={styles.score} accessible accessibilityLabel={`${game.score} punti`}>
@@ -367,10 +349,10 @@ function GameScreen({ game, onMap, onMini, settings }) {
               accessibilityRole="button" accessibilityLabel="Pausa"
               style={[styles.iconBtn, !game.canPause() && { opacity: 0.4 }]}
             >
-              <Icon name="pause" size={16} />
+              <Icon name="pause" size={16 * k} />
             </Pressable>
             <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" accessibilityLabel="Torna agli ordini" style={styles.textBtn}>
-              <Icon name="orders" size={20} />
+              <Icon name="orders" size={20 * k} />
               <Text style={styles.textBtnT}>Ordini</Text>
             </Pressable>
             <Pressable
@@ -380,14 +362,15 @@ function GameScreen({ game, onMap, onMini, settings }) {
               accessibilityLabel={sound ? 'Disattiva i suoni' : 'Attiva i suoni'}
               style={styles.iconBtn}
             >
-              <Icon name={sound ? 'soundOn' : 'soundOff'} size={20} />
+              <Icon name={sound ? 'soundOn' : 'soundOff'} size={20 * k} />
             </Pressable>
           </View>
         </View>
 
-        {/* La comanda: un solo foglietto con il cliente, le mosse e gli ingredienti da mettere, strappato in fondo. */}
-        <View onLayout={(e) => setTicketW(e.nativeEvent.layout.width)}>
+        {/* La comanda: un solo foglietto con il cliente, le mosse e gli ingredienti da mettere, infilato nel reggicomande e strappato in fondo. */}
+        <View style={styles.ticket} onLayout={(e) => setTicketW(e.nativeEvent.layout.width)}>
         <View style={styles.order}>
+          <RailShade />
           <View style={styles.orderTop}>
           <Face face={(talk && talk.face) || lvl.face} talking={talk ? talk.text : ''} />
           <View style={{ flex: 1 }}>
@@ -402,7 +385,7 @@ function GameScreen({ game, onMap, onMini, settings }) {
           </View>
           {!rush && (
             <>
-              {ticketW > 0 && <Perforation width={ticketW - 24} />}
+              {ticketW > 0 && <Perforation width={ticketW - 24 * k} />}
               <View style={styles.goalsRow}>
                 {/* Etichetta sopra, tessere sotto su tutta la larghezza; con 6 o più si stringono e restano su una riga. */}
                 <Text style={styles.boxL}>{goals.length > Object.keys(lvl.need).length ? 'Ordine' : 'Ingredienti'}</Text>
@@ -414,54 +397,63 @@ function GameScreen({ game, onMap, onMini, settings }) {
           )}
         </View>
         {ticketW > 0 && <TicketEdge width={ticketW} />}
+        <Rail side={side} />
         </View>
 
+        {/* Dal bordo del tagliere in giù c'è il banco di marmo, con la pizza e gli attrezzi. */}
+        {/* Se la comanda cambia altezza il banco si sposta: si rimisurano tagliere e pizza, da cui partono e arrivano gli ingredienti in volo. */}
+        <View style={[styles.table, { gap: layout.short ? 8 : 10 }]} onLayout={() => { onBoardLayout(); onPizzaLayout(); }}>
+        <Counter top={boardW - 22} side={side} below={insets.bottom} tiles={front} width={layout.width} />
         <View ref={boardRef} onLayout={onBoardLayout} style={{ alignSelf: 'center' }}>
           <Board game={game} width={boardW} />
         </View>
 
         {rush ? (
-          <View style={styles.rushBox}>
-            <Text style={styles.rushT}>Record: <Text style={styles.rushN}>{game.progress.rush}</Text> punti</Text>
-            <Text style={styles.tip}>Niente ordine e niente mosse contate: fai più file che puoi prima che scada il tempo.</Text>
+          // Niente pizza da comporre: sul banco c'è la lavagna con il record.
+          <View style={[styles.rushBox, { paddingBottom: front - insets.bottom }]}>
+            <View style={styles.slate}>
+              <Text style={styles.slateT}>Record: <Text style={styles.slateN}>{game.progress.rush}</Text> punti</Text>
+              <Text style={styles.slateS}>Niente ordine e niente mosse contate: fai più file che puoi prima che scada il tempo.</Text>
+            </View>
           </View>
         ) : (
           // La parte bassa prende l'altezza che resta e la pizza si adatta: più grande sui telefoni alti.
-          <View style={styles.bottom} onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}>
+          <View style={[styles.bottom, { marginBottom: Math.max(4, front - insets.bottom) }]} onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}>
             <Animated.View ref={pizzaRef} onLayout={onPizzaLayout} style={{ transform: [{ scale: pizzaScale }] }}>
-              <Pizza size={Math.round(Math.max(layout.pizza, Math.min(layout.pizzaMax, layout.colW * 0.46, bottomH - 16)))} lvl={lvl} got={game.got} spots={game.spots} />
+              <Pizza size={Math.round(Math.max(layout.pizza, Math.min(layout.pizzaMax, layout.colW * 0.46, bottomH - 8)))} lvl={lvl} got={game.got} spots={game.spots} />
             </Animated.View>
-            <View style={{ flex: 1, gap: 8 }}>
-              {/* Attrezzi (coltello e forchetta): pulsanti di legno con il prezzo in gettoni; non consumano mosse. */}
+            <View style={{ flex: 1, gap: 8 * k }}>
+              {/* Attrezzi (coltello e forchetta), con il prezzo in gettoni: non consumano mosse. */}
               <View style={styles.tools}>
                 <View style={styles.wallet} accessible accessibilityLabel={qty(coins, 'gettone', 'gettoni')}>
                   <Text style={styles.walletL}>Gettoni</Text>
-                  <View style={styles.walletRow}><Icon name="coin" size={16} /><Text style={styles.coinsT}>{coins}</Text></View>
+                  <View style={styles.walletRow}><Icon name="coin" size={22 * k} /><Text style={styles.coinsT}>{coins}</Text></View>
                 </View>
-                {Object.keys(TOOLS).map((k) => {
-                  const tool = TOOLS[k], on = game.tool === k, poor = coins < tool.cost;
+                {Object.keys(TOOLS).map((id) => {
+                  const tool = TOOLS[id], on = game.tool === id, poor = coins < tool.cost;
                   return (
                     <Pressable
-                      key={k} onPress={() => game.selectTool(k)} hitSlop={4}
+                      key={id} onPress={() => game.selectTool(id)} hitSlop={4}
                       accessibilityRole="button" accessibilityState={{ selected: on, disabled: poor }}
                       accessibilityLabel={`${tool.n}, costa ${qty(tool.cost, 'gettone', 'gettoni')}. ${tool.tip}`}
                       style={({ pressed }) => [styles.tool, on && styles.toolOn, poor && styles.toolPoor, pressed && styles.toolPressed]}
                     >
-                      <Icon name={tool.icon} size={28} />
+                      <Icon name={tool.icon} size={36 * k} />
                       <View style={[styles.price, on && styles.priceOn]}>
-                        <Icon name="coin" size={11} />
+                        <Icon name="coin" size={14 * k} />
                         <Text style={styles.priceT}>{tool.cost}</Text>
                       </View>
                     </Pressable>
                   );
                 })}
               </View>
-              <Text style={[styles.tip, game.notice && styles.notice]}>
+              <Text style={[styles.tip, !layout.short && !layout.wide && styles.tip3, game.notice && styles.notice]}>
                 {game.notice || (game.tool ? TOOLS[game.tool].tip : 'Trascina un ingrediente su uno vicino, oppure toccane due.')}
               </Text>
             </View>
           </View>
         )}
+        </View>
 
         <FlyLayer
           effects={game.effects} layer={layerBox} pizza={pizzaBox} onLand={onLand}
@@ -478,9 +470,8 @@ function GameScreen({ game, onMap, onMini, settings }) {
 }
 
 function GameModal({ game, onMap, onMini, settings }) {
-  const layout = useLayout();
-  const insets = useSafeAreaInsets();
-  const { lvl, modal } = game;
+  const layout = useLayout(), insets = useSafeAreaInsets(), [styles, k] = useSheet();
+  const { lvl, modal } = game, pad = (layout.short ? 16 : 22) * k, face = (layout.short ? 56 : 84) * k;
   const [shared, setShared] = useState(false);
   const [sure, setSure] = useState(false);
   let body;
@@ -494,23 +485,23 @@ function GameModal({ game, onMap, onMini, settings }) {
   if (modal.type === 'start' && game.mode === 'rush') {
     body = (
       <>
-        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
+        <Head pad={pad} small={layout.short}><Avatar id={lvl.face} size={face} /></Head>
         <Text style={styles.h2}>Ora di punta</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{RUSH_SECONDS} secondi</Text>. Record: <Text style={styles.strong}>{game.progress.rush}</Text> punti.</Text>
-        <View style={styles.btns}><Btn label="Via!" onPress={() => game.begin()} /></View>
+        <View style={styles.btns}><Btn size="l" label="Via!" onPress={() => game.begin()} /></View>
         {toMap}
       </>
     );
   } else if (modal.type === 'rush') {
     body = (
       <>
-        <Icon name="timer" size={70} style={styles.bigIcon} />
+        <Head pad={pad} small={layout.short}><Icon name="timer" size={(layout.short ? 48 : 72) * k} /></Head>
         <Text style={styles.h2}>Tempo scaduto!</Text>
         <Text style={styles.p}><Text style={styles.strong}>{game.score} punti</Text>{modal.record ? '. Nuovo record!' : `. Record: ${game.progress.rush}.`}</Text>
         {modal.gained > 0 && (
           <View style={styles.rewardRow}>
-            <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>
+            <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={26 * k} /></View>
           </View>
         )}
         <Won list={modal.trophies} />
@@ -526,12 +517,12 @@ function GameModal({ game, onMap, onMini, settings }) {
   } else if (modal.type === 'start') {
     body = (
       <>
-        <Avatar id={lvl.face} size={layout.short ? 56 : 84} style={styles.bigIcon} />
+        <Head pad={pad} small={layout.short}><Avatar id={lvl.face} size={face} /></Head>
         <Text style={styles.h2}>{daily ? `Pizza del giorno: ${lvl.pizza}` : `${lvl.who} ordina ${una(lvl)}`}</Text>
         <Text style={styles.quote}>“{lvl.hi}”</Text>
         <View style={styles.list}>
           {game.goals().map((g) => (
-            <View key={g.id} style={styles.chip} accessible accessibilityLabel={`${g.name}: ${g.need}`}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>{g.need}</Text></View>
+            <View key={g.id} style={styles.chip} accessible accessibilityLabel={`${g.name}: ${g.need}`}><Icon name={g.icon} size={29 * k} /><Text style={styles.chipN}>{g.need}</Text></View>
           ))}
         </View>
         <Text style={styles.p}>Hai <Text style={styles.strong}>{game.moves} mosse</Text>.</Text>
@@ -570,21 +561,21 @@ function GameModal({ game, onMap, onMini, settings }) {
         {game.parked && game.mode !== 'rush' && (
           <Text style={[styles.small, styles.warn]}>Hai lasciato a metà “{parkedName(game.parked)}”: se inforni questa, quella partita si perde.</Text>
         )}
-        <View style={styles.btns}><Btn label="Inforna!" onPress={() => game.begin()} /></View>
+        <View style={styles.btns}><Btn size="l" label="Inforna!" onPress={() => game.begin()} /></View>
         {toMap}
       </>
     );
   } else if (modal.type === 'pause') {
     body = (
       <>
-        <View style={styles.pauseIcon}><Icon name="pause" size={40} /></View>
+        <Head pad={pad} small red><Icon name="pause" size={34 * k} /></Head>
         <Text style={styles.h2}>Pausa</Text>
         <Text style={styles.p}>
           {game.mode === 'rush'
             ? <>Restano <Text style={styles.strong}>{game.timeLeft} secondi</Text>, {game.score} punti.</>
             : <>{lvl.who} aspetta {laSua(lvl)}: {game.moves === 1 ? 'ti resta' : 'ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</>}
         </Text>
-        <View style={styles.btns}><Btn label="Continua" onPress={() => game.unpause()} /></View>
+        <View style={styles.btns}><Btn size="l" label="Continua" onPress={() => game.unpause()} /></View>
         <Settings settings={settings} paper />
         <Pressable
           onPress={() => { if (sure) game.retry(); else setSure(true); }}
@@ -598,37 +589,40 @@ function GameModal({ game, onMap, onMini, settings }) {
   } else if (modal.type === 'resume') {
     body = (
       <>
-        <Avatar id={lvl.face} size={84} style={styles.bigIcon} />
+        <Head pad={pad} small={layout.short}><Avatar id={lvl.face} size={face} /></Head>
         <Text style={styles.h2}>Bentornato!</Text>
         <Text style={styles.p}>{lvl.who} aspetta ancora {laSua(lvl)}.</Text>
         <View style={styles.list}>
           {game.goals().map((g) => (
-            <View key={g.id} style={[styles.chip, !g.left && styles.chipDone]}><Icon name={g.icon} size={22} />{g.left ? <Text style={styles.chipN}>{g.left}</Text> : <Icon name="check" size={14} />}</View>
+            <View key={g.id} style={[styles.chip, !g.left && styles.chipDone]}><Icon name={g.icon} size={29 * k} />{g.left ? <Text style={styles.chipN}>{g.left}</Text> : <Icon name="check" size={14 * k} />}</View>
           ))}
         </View>
         <Text style={styles.p}>{game.moves === 1 ? 'Ti resta' : 'Ti restano'} <Text style={styles.strong}>{qty(game.moves, 'mossa', 'mosse')}</Text>.</Text>
-        <View style={styles.btns}><Btn label="Continua" onPress={() => game.begin()} /></View>
+        <View style={styles.btns}><Btn size="l" label="Continua" onPress={() => game.begin()} /></View>
         {toMap}
       </>
     );
   } else if (modal.type === 'win') {
     body = (
       <>
-        <Text style={styles.h2}>{servita(lvl)}!</Text>
-        <Pop delay={150} style={{ alignSelf: 'center', marginVertical: 6 }}>
-          <Pizza size={layout.pizzaFinal} lvl={lvl} got={game.got} spots={game.spots} seed={game.lvlIdx} final />
-        </Pop>
+        {/* In ordine inverso: l'insegna sta sopra, ma si disegna dopo i raggi. */}
+        <View style={{ flexDirection: 'column-reverse' }}>
+          <Served size={layout.pizzaFinal}>
+            <Pop delay={150}><Plate size={layout.pizzaFinal}><Pizza size={layout.pizzaFinal} lvl={lvl} got={game.got} spots={game.spots} final /></Plate></Pop>
+          </Served>
+          <Sign>{servita(lvl)}!</Sign>
+        </View>
         <View style={styles.starsRow}>
           {[0, 1, 2].map((i) => (
-            <Pop key={i} delay={500 + i * 220}><Icon name={i < modal.stars ? 'star' : 'starEmpty'} size={38} /></Pop>
+            <Pop key={i} delay={500 + i * 220}><Icon name={i < modal.stars ? 'star' : 'starEmpty'} size={(i === 1 ? 60 : 48) * k} /></Pop>
           ))}
         </View>
         <Text style={styles.quote}>“{lvl.win}”</Text>
         <Text style={styles.small}>Mosse avanzate: {modal.left + modal.gifts}{modal.gifts > 0 ? `, di cui ${modal.gifts} ${modal.gifts === 1 ? 'regalata' : 'regalate'}` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
           <View style={styles.rewardRow}>
-            {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={20} /></View>}
-            {modal.streak > 0 && <View style={styles.rewardItem}><Icon name="calendar" size={20} /><Text style={styles.reward}>Serie: {modal.streak} {modal.streak === 1 ? 'giorno' : 'giorni'}</Text></View>}
+            {modal.gained > 0 && <View style={styles.rewardItem}><Text style={styles.reward}>+{modal.gained}</Text><Icon name="coin" size={26 * k} /></View>}
+            {modal.streak > 0 && <View style={styles.rewardItem}><Icon name="calendar" size={26 * k} /><Text style={styles.reward}>Serie: {modal.streak} {modal.streak === 1 ? 'giorno' : 'giorni'}</Text></View>}
           </View>
         )}
         <Won list={modal.trophies} />
@@ -652,18 +646,18 @@ function GameModal({ game, onMap, onMini, settings }) {
   } else {
     body = (
       <>
-        <Avatar id={lvl.face} mood="angry" size={84} style={styles.bigIcon} />
+        <Head pad={pad} small={layout.short}><Avatar id={lvl.face} mood="angry" size={face} /></Head>
         <Text style={styles.h2}>{lvl.who} se n’è {lvl.she ? 'andata' : 'andato'}</Text>
         <Text style={styles.quote}>“{lvl.lose}”</Text>
         <View style={styles.list}>
           {game.goals().filter((g) => g.left).map((g) => (
-            <View key={g.id} style={styles.chip}><Icon name={g.icon} size={22} /><Text style={styles.chipN}>{g.left === 1 ? 'manca' : 'mancano'} {g.left}</Text></View>
+            <View key={g.id} style={styles.chip}><Icon name={g.icon} size={29 * k} /><Text style={styles.chipN}>{g.left === 1 ? 'manca' : 'mancano'} {g.left}</Text></View>
           ))}
         </View>
         <Won list={modal.trophies} />
         {/* Riprova è la strada principale: grande e da solo. La legna, se te la puoi permettere, viene dopo. */}
         {modal.gift > 0 && <Text style={[styles.small, styles.gift]}>Però ha visto che ci tieni: {modal.gift} mosse in più.</Text>}
-        <View style={styles.btns}><Btn big label="Riprova" onPress={() => game.retry()} /></View>
+        <View style={styles.btns}><Btn size="l" label="Riprova" onPress={() => game.retry()} /></View>
         <View style={styles.logs}>
           <Text style={styles.small}>
             {game.canAddLogs()
@@ -683,7 +677,7 @@ function GameModal({ game, onMap, onMini, settings }) {
     <Animated.View style={[styles.overlay, { opacity: v, paddingTop: 18 + insets.top, paddingBottom: 18 + insets.bottom }]}>
       <Animated.View style={[styles.card, { maxWidth: layout.cardMax, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>
         {/* Sui telefoni piccoli una finestra lunga (ordini con tanti ostacoli) scorre invece di uscire dallo schermo. */}
-        <ScrollView style={styles.cardScroll} contentContainerStyle={[styles.cardIn, layout.short && styles.cardInShort]} bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.cardScroll} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: pad }} bounces={false} showsVerticalScrollIndicator={false}>
           {body}
         </ScrollView>
       </Animated.View>
@@ -691,20 +685,12 @@ function GameModal({ game, onMap, onMini, settings }) {
   );
 }
 
-function Btn({ label, onPress, alt, icon, big }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.btn, alt && styles.btnAlt, big && styles.btnBig, pressed && styles.btnPressed]}>
-      {icon && <Icon name={icon} size={24} />}
-      <Text style={[styles.btnT, alt && { color: C.wood }, big && styles.btnTBig]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 // Riga dei consigli: icona disegnata a sinistra, testo a destra.
 function Help({ icon, children }) {
+  const [styles, k] = useSheet();
   return (
     <View style={styles.helpRow}>
-      <Icon name={icon} size={22} />
+      <Icon name={icon} size={30 * k} />
       <Text style={[styles.helpT, { flex: 1 }]}>{children}</Text>
     </View>
   );
@@ -715,100 +701,96 @@ const parkedName = (cur) => (cur.mode === 'daily' ? 'pizza del giorno' : levelFo
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.oven, alignItems: 'center' },
-  app: { flex: 1, paddingHorizontal: 12, paddingTop: 6, gap: 10 },
+  app: { flex: 1 },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,.3)', alignItems: 'center', justifyContent: 'center' },
-  textBtn: { height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,.3)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 9, paddingRight: 12 },
+  iconBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.soot, borderWidth: 1, borderColor: 'rgba(255,220,170,.18)', alignItems: 'center', justifyContent: 'center' },
+  textBtn: { height: 34, borderRadius: 17, backgroundColor: C.soot, borderWidth: 1, borderColor: 'rgba(255,220,170,.18)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 9, paddingRight: 12 },
   textBtnT: { color: C.cream, fontFamily: F.bodyBold, fontSize: 14 },
-  score: { flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: 'rgba(0,0,0,.3)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  score: { flexDirection: 'row', alignItems: 'baseline', gap: 4, backgroundColor: C.soot, borderWidth: 1, borderColor: 'rgba(255,220,170,.18)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
   scoreN: { color: C.saffron, fontFamily: F.display, fontSize: 18 },
-  scoreL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.8 },
+  scoreL: { color: C.cream, fontFamily: F.body, fontSize: 12, opacity: 0.85 },
 
-  // La comanda: un foglietto di carta con il cliente, la richiesta e il contamosse.
-  order: { backgroundColor: C.cream, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12, gap: 6 },
+  // La comanda: un foglietto di carta con il cliente, la richiesta e il contamosse. Il primo tratto sta sotto il reggicomande.
+  ticket: { marginTop: -3, paddingTop: 5 },
+  order: { backgroundColor: C.cream, backgroundImage: G.paper, paddingTop: 13, paddingBottom: 5, paddingHorizontal: 12, gap: 6, boxShadow: '0 5px 8px rgba(20,5,0,.5)' },
   orderTop: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
   goalsRow: { gap: 3 },
-  faceWrap: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.creamDark, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11 },
-  orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 17, marginTop: -1 },
-  orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.8, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
+  faceWrap: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#f0c680', backgroundImage: G.portrait, borderWidth: 2, borderColor: '#fff', boxShadow: '0 0 0 1.5px #b98a4d, 0 2px 3px rgba(80,40,10,.35)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11.5 },
+  orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 18.5, marginTop: -1 },
+  orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.85, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
   hot: { color: C.tomato, opacity: 1, fontFamily: F.bodyBold },
-  moves: { backgroundColor: C.tomato, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', minWidth: 60, borderBottomWidth: 3, borderBottomColor: C.tomatoDark },
-  movesLow: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
-  movesN: { color: '#fff', fontFamily: F.display, fontSize: 26, lineHeight: 28, includeFontPadding: false },
-  movesL: { color: '#fff', fontFamily: F.bodyBold, fontSize: 10, marginTop: -2 },
+  moves: { backgroundColor: C.tomato, backgroundImage: G.tomato, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', minWidth: 62, borderBottomWidth: 4, borderBottomColor: C.tomatoEdge, boxShadow: '0 3px 5px rgba(60,20,0,.35)' },
+  movesLow: { backgroundColor: C.saffron, backgroundImage: G.saffron, borderBottomColor: C.saffronEdge },
+  movesInk: { color: C.wood, textShadowColor: 'rgba(255,255,255,.5)' },
+  movesN: { color: '#fff', fontFamily: F.display, fontSize: 27, lineHeight: 29, includeFontPadding: false, textShadowColor: 'rgba(90,20,5,.65)', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 0.5 },
+  movesL: { color: '#fff', fontFamily: F.bodyBold, fontSize: 10.5, marginTop: -2, textShadowColor: 'rgba(90,20,5,.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0.5 },
 
-  bottom: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 },
-  // La comanda degli ingredienti: carta, testo scuro. Gli attrezzi invece sono legno: non si confondono.
+  table: { flex: 1 },
+  bottom: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
   boxL: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11.5, lineHeight: 14 },
   goals: { flexDirection: 'row', gap: 5 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.creamDark, borderRadius: 9, paddingLeft: 3, paddingRight: 7, paddingVertical: 2, minHeight: 28 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#ecd9b6', borderRadius: 9, paddingLeft: 3, paddingRight: 7, minHeight: 30 },
   goalSmall: { gap: 2, paddingLeft: 2, paddingRight: 5, minHeight: 26 },
   goalDone: { backgroundColor: C.basil },
-  goalN: { color: C.wood, fontFamily: F.display, fontSize: 16, includeFontPadding: false },
+  goalN: { color: C.wood, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
   goalNSmall: { fontSize: 14 },
-  // Attrezzi del pizzaiolo: pulsanti quadrati di legno con il cartellino del prezzo, e il borsellino dei gettoni.
-  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wallet: { gap: 1 },
-  walletL: { color: C.cream, fontFamily: F.bodyBold, fontSize: 12, opacity: 0.75 },
+  // Attrezzi del pizzaiolo: piattini di ferro smaltato con il cartellino del prezzo, e il borsellino dei gettoni.
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 5 },
+  wallet: { gap: 1, marginRight: 'auto' },
+  walletL: { color: C.wood, fontFamily: F.bodyBold, fontSize: 12, opacity: 0.8 },
   walletRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  coinsT: { color: C.saffron, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
-  tool: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.woodLight, borderRadius: 12, borderWidth: 2, borderColor: C.woodEdge, borderBottomWidth: 4, borderBottomColor: '#4e2f1a' },
-  toolOn: { backgroundColor: C.saffron, borderColor: '#fff', borderBottomColor: C.saffronDark },
-  toolPoor: { opacity: 0.35 },
-  toolPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
-  price: { position: 'absolute', right: -7, bottom: -7, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: C.wood, borderRadius: 999, paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1.5, borderColor: C.saffron },
-  priceOn: { backgroundColor: C.tomato },
-  priceT: { color: C.saffron, fontFamily: F.display, fontSize: 12, includeFontPadding: false },
-  wonBox: { alignSelf: 'stretch', gap: 6, marginTop: 8 },
-  wonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.saffron, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: C.saffronDark },
-  wonL: { color: C.wood, fontFamily: F.body, fontSize: 11, opacity: 0.8 },
-  wonT: { color: C.wood, fontFamily: F.display, fontSize: 16 },
-  rushBox: { gap: 6, paddingHorizontal: 4 },
-  rushT: { color: C.cream, fontFamily: F.body, fontSize: 16 },
-  rushN: { color: C.saffron, fontFamily: F.display, fontSize: 20 },
+  coinsT: { color: C.wood, fontFamily: F.display, fontSize: 21, includeFontPadding: false },
+  tool: { width: 52, height: 50, marginBottom: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f6f3ee', backgroundImage: G.enamel, borderRadius: 15, borderWidth: 3, borderColor: C.azure, boxShadow: `0 3px 0 ${C.azureDark}, 0 7px 7px rgba(40,25,15,.4)` },
+  toolOn: { backgroundColor: C.saffron, backgroundImage: G.saffron, borderColor: '#fff', boxShadow: `0 3px 0 ${C.saffronEdge}, 0 7px 7px rgba(40,25,15,.4)` },
+  toolPoor: { opacity: 0.45 },
+  toolPressed: { transform: [{ translateY: 3 }], boxShadow: '0 1px 3px rgba(40,25,15,.5)' },
+  price: { position: 'absolute', right: -8, bottom: -10, flexDirection: 'row', alignItems: 'center', gap: 1, backgroundColor: C.cream, borderRadius: 999, paddingLeft: 3, paddingRight: 6, borderWidth: 1.5, borderColor: C.saffronDark },
+  priceOn: { backgroundColor: '#fff' },
+  priceT: { color: C.wood, fontFamily: F.display, fontSize: 14, includeFontPadding: false },
+  wonBox: { alignSelf: 'stretch', gap: 7, marginTop: 8 },
+  wonRow: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.saffron, backgroundImage: G.gold, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: C.saffronEdge },
+  wonL: { color: C.wood, fontFamily: F.body, fontSize: 11.5, opacity: 0.85 },
+  wonT: { color: C.wood, fontFamily: F.display, fontSize: 16.5 },
+  rushBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  slate: { maxWidth: 330, alignItems: 'center', gap: 4, backgroundColor: '#2c3431', backgroundImage: 'linear-gradient(160deg, #3b4541 0%, #262d2a 100%)', borderWidth: 7, borderColor: '#9a6233', borderRadius: 10, paddingVertical: 14, paddingHorizontal: 20, boxShadow: '0 6px 10px rgba(50,28,14,.5), inset 0 0 0 1.5px rgba(30,12,4,.55)', transform: [{ rotate: '-1deg' }] },
+  slateT: { color: '#fbf6ea', fontFamily: F.display, fontSize: 21, textAlign: 'center' },
+  slateN: { color: '#ffd873', fontSize: 29 },
+  slateS: { color: '#fbf6ea', fontFamily: F.body, fontSize: 13.5, lineHeight: 18, opacity: 0.88, textAlign: 'center' },
   rewardRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 6 },
   rewardItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  reward: { color: C.basilDark, fontFamily: F.display, fontSize: 17, textAlign: 'center' },
-  tip: { color: C.cream, fontFamily: F.body, opacity: 0.6, fontSize: 12, lineHeight: 16 },
-  notice: { color: C.saffron, fontFamily: F.bodyBold, opacity: 1 },
+  reward: { color: C.basilDark, fontFamily: F.display, fontSize: 19, textAlign: 'center' },
+  tip: { color: C.wood, fontFamily: F.body, opacity: 0.85, fontSize: 13, lineHeight: 17 },
+  tip3: { minHeight: 51 }, // posto per tre righe: se il consiglio cambia, gli attrezzi non si spostano sotto il dito
+  notice: { color: C.tomatoDark, fontFamily: F.bodyBold, opacity: 1 },
 
   // Copre tutto lo schermo, barre comprese: sotto non si deve poter toccare niente.
-  overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,10,5,.8)', alignItems: 'center', justifyContent: 'center', padding: 18 },
-  card: { backgroundColor: C.cream, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: C.creamDark },
+  overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,9,4,.7)', alignItems: 'center', justifyContent: 'center', padding: 18 },
+  card: { backgroundColor: C.cream, backgroundImage: G.paper, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: '#cdb185' },
   cardScroll: { flexGrow: 0 },
-  cardIn: { padding: 22 },
-  cardInShort: { padding: 16 },
-  bigIcon: { alignSelf: 'center' },
-  pauseIcon: { alignSelf: 'center', width: 64, height: 64, borderRadius: 32, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center' },
-  h2: { color: C.wood, fontFamily: F.display, fontSize: 24, textAlign: 'center', marginVertical: 4, lineHeight: 28 },
-  p: { color: C.wood, fontFamily: F.body, fontSize: 15, textAlign: 'center', marginVertical: 4 },
-  quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.85 },
-  small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.7, marginTop: 2 },
+  h2: { color: C.wood, fontFamily: F.display, fontSize: 25, textAlign: 'center', marginVertical: 4, lineHeight: 29 },
+  p: { color: C.wood, fontFamily: F.body, fontSize: 15.5, textAlign: 'center', marginVertical: 4 },
+  quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.88 },
+  small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.78, marginTop: 2 },
   warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold },
   gift: { color: C.basilDark, opacity: 1, fontFamily: F.bodyBold },
   strong: { fontFamily: F.bodyBold },
-  list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.creamDark, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginVertical: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#efdfbf', borderRadius: 11, paddingLeft: 5, paddingRight: 10, paddingVertical: 3 },
   chipDone: { backgroundColor: '#b9dcae' },
-  chipN: { color: C.wood, fontFamily: F.display, fontSize: 15, includeFontPadding: false },
-  help: { backgroundColor: '#f6e7cc', borderRadius: 14, padding: 12, marginTop: 8, gap: 6 },
-  helpRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chipN: { color: C.wood, fontFamily: F.display, fontSize: 17, includeFontPadding: false },
+  help: { backgroundColor: '#f5e4c4', borderRadius: 14, padding: 11, marginTop: 8, gap: 7 },
+  helpRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   helpT: { color: C.wood, fontFamily: F.body, fontSize: 13.5, lineHeight: 18 },
-  starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 2 },
-  fly: { position: 'absolute', left: 0, top: 0, width: 30, height: 30 },
+  starsRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 4, marginVertical: 2 },
+  fly: { position: 'absolute', left: 0, top: 0, width: 34, height: 34 },
   // Se con il testo ingrandito non ci stanno in fila, il pulsante principale (l'ultimo) va sopra e non sotto.
-  btns: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap-reverse' },
-  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.tomato, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: 4, borderBottomColor: C.tomatoDark },
-  btnAlt: { backgroundColor: C.saffron, borderBottomColor: C.saffronDark },
-  btnBig: { paddingHorizontal: 48, paddingVertical: 15, borderRadius: 20, borderBottomWidth: 5 },
-  btnTBig: { fontSize: 26 },
-  logs: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(59,36,23,.15)' },
-  btnPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
-  btnT: { color: '#fff', fontFamily: F.display, fontSize: 18, letterSpacing: 0.3 },
+  btns: { flexDirection: 'row', justifyContent: 'center', gap: 9, marginTop: 14, flexWrap: 'wrap-reverse' },
+  logs: { marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(59,36,23,.18)' },
   reset: { alignSelf: 'center', marginTop: 12, padding: 4 },
   resetHot: { color: C.tomato, opacity: 1, fontFamily: F.bodyBold },
-  resetT: { color: C.wood, fontFamily: F.body, opacity: 0.6, fontSize: 13, textDecorationLine: 'underline' },
+  resetT: { color: C.wood, fontFamily: F.body, opacity: 0.7, fontSize: 13, textDecorationLine: 'underline' },
 });
+const sheet = scaled(styles);

@@ -84,6 +84,22 @@ chi pubblica un video del gioco su YouTube può ricevere un avviso, che si risol
 
 I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -b 96000 brano.mp3 assets/sounds/music/<umore>.m4a`
 
+## Grafica
+
+Tutte le immagini in `assets/art` nascono dal codice, senza materiale di altri: i disegni piatti sono in
+`scripts/art/drawings` (SVG, griglia 100×100) e uno script ci aggiunge luce, ombre e contorno; mattoni, marmo, legno,
+riggiole, forno, fiamme e pizza sono disegnati in `scripts/art/lib`.
+
+```bash
+npm run art              # rifà tutte le immagini (circa 10 secondi) e l'elenco src/art.js
+npm run art -- basil     # solo quelle che hanno "basil" nel nome, per provare
+```
+
+Serve Google Chrome installato: lo script lo apre senza finestra e lo usa per disegnare.
+
+Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi il nome in fondo a `INGREDIENTS` in
+`src/icons.js` e nei dati in `src/data.js`, poi lancia `npm run art`.
+
 ## Struttura
 
 | File | Cosa fa |
@@ -102,16 +118,24 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 | `src/progress.js` | Progressi (stelle, record, gettoni, statistiche, serie giornaliera) e controllo dei salvataggi |
 | `src/sound.js`, `src/haptic.js`, `src/motion.js` | Effetti e musica, vibrazione, "riduci movimento" |
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
-| `src/layout.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet; testo che segue la dimensione scelta sul telefono, con un massimo |
+| `src/layout.js`, `src/sheet.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet, con tutto più grande sull'iPad; testo che segue la dimensione scelta sul telefono, con un massimo |
 | `src/words.js` | Plurali e accordi dei testi ("un'Ortolana", "un Calzone") |
-| `src/Board.js` | Griglia animata (`Animated` + `PanResponder`), effetti forno e punteggi |
-| `src/Pizza.js` | Pizza disegnata con `react-native-svg` che si compone durante la partita |
-| `src/icons.js` | Icone disegnate in SVG (ingredienti, ostacoli, attrezzi, pulsanti): niente emoji |
+| `src/Board.js` | Tagliere con la griglia animata (`Animated` + `PanResponder`), vampate, briciole e punteggi |
+| `src/Pizza.js` | La pizza che si compone durante la partita, cruda sul banco e cotta quando è servita |
+| `src/Scene.js` | La pizzeria attorno al gioco: muro di mattoni, banco di marmo, riggiole, reggicomande e comande di carta |
+| `src/Hearth.js` | Il forno a legna acceso della schermata iniziale: fiamme e faville |
+| `src/Window.js` | Pezzi delle finestre: testata di riggiole, insegna, piatto, raggi e vapore |
+| `src/Btn.js` | Pulsanti in stile insegna smaltata |
+| `src/theme.js` | Colori, sfumature e caratteri |
+| `src/icons.js` | Icone del gioco (`Icon`): niente emoji. Ingredienti e oggetti sono immagini, le sagome dei pulsanti SVG |
+| `src/art.js` | Elenco delle immagini in `assets/art`: **lo scrive `npm run art`**, non si modifica a mano |
+| `src/Sprite.js`, `src/preload.js` | Mostrare un'immagine; sul web, scaricarle prima che servano (`*.web.js` è la versione per il browser) |
 | `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) |
 | `src/data.js` | Ingredienti, livelli e frasi dei clienti: **qui si aggiungono nuovi ordini** |
 | `test/` | Test di regole, progressi e motore (`engine.js` gira senza telefono, con tempo accelerato) |
 | `scripts/sim.mjs` | Simulatore: gioca ogni ordine centinaia di volte per tarare la difficoltà |
 | `scripts/make-sounds.py` | Genera gli effetti sonori (sintetizzati) |
+| `scripts/make-art.mjs`, `scripts/art/` | Genera le immagini del gioco (vedi *Grafica*) |
 | `src/music.js` | Brani di sottofondo per umore e crediti |
 
 ## Regole

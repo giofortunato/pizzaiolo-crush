@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => { realTimeout(r, ms); });
 const until = async (ok, what) => { for (let i = 0; i < 2000; i++) { if (ok()) return; await sleep(2); } assert.fail('mai successo: ' + what); };
 
 const { Game } = await import('../src/engine.js');
-const { findMoves, findMove, isMove, plainCell } = await import('../src/rules.js');
+const { findMoves, findMove, isMove, plainCell, keyOf } = await import('../src/rules.js');
 const { emptyProgress, sanitize, dailyLevel, patience } = await import('../src/progress.js');
 const { N, COAL, LEVELS, LOGS } = await import('../src/data.js');
 const { motion } = await import('../src/motion.js');
@@ -286,6 +286,22 @@ test('gli attrezzi non fanno avanzare il carbone', async () => {
   await until(() => !g.busy, 'coltello');
   if (g.grid.flat().some((x) => x.t === COAL)) assert.equal(g.burn, 1);
   assert.equal(g.moves, g.startMoves);
+});
+
+test('ogni ingrediente tolto scoppia in briciole, ma non quando sono troppi in un colpo solo', async () => {
+  const { g } = start();
+  const pops = async (count) => {
+    const seen = [], keys = Array.from({ length: count }, (_, i) => keyOf(Math.floor(i / N), i % N));
+    let done = false;
+    lay(g, flat());
+    g.fx = (e) => seen.push(e.kind);
+    g.clearSet(new Set(keys), new Map(), 1).then(() => { done = true; });
+    await until(() => done, 'scoppio');
+    return seen.filter((k) => k === 'pop').length;
+  };
+  assert.equal(await pops(3), 3);
+  assert.equal(await pops(16), 16);
+  assert.equal(await pops(24), 0);
 });
 
 test('Indietro su Android: pausa, di nuovo in partita, finestre che tornano agli ordini', async () => {

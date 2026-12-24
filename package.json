@@ -30,6 +30,7 @@
     "lint": "expo lint",
     "update": "npx eas-cli@latest update --channel preview --environment preview",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test",
+    "art": "node scripts/make-art.mjs",
     "sim": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sim.mjs"
   },
   "private": true,

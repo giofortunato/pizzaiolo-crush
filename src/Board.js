@@ -1,43 +1,41 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View, Text, Animated, PanResponder, StyleSheet } from 'react-native';
 import { N, BOMB, DOUGH, COAL } from './data';
-import { Icon, Forno } from './icons';
-import { C, F } from './theme';
+import { board } from './art';
+import { Icon, drawing } from './icons';
+import Sprite from './Sprite';
+import { C, F, G } from './theme';
 import { motion } from './motion';
 import { BELL_MOVES } from './minigames';
 
 export const PAD = 3;
 
+// Gli ingredienti stanno appoggiati sul tagliere; solo i pezzi speciali hanno una tessera piena, così saltano all'occhio.
 // `mark`: 'sel' = scelta con un tocco, o in attesa di essere scambiata; 'hint' = suggerimento fermo ("riduci movimento").
 const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, mark }) {
-  const g = cell * 0.03, size = cell - 2 * g; // tessere fitte: più spazio al disegno
+  const g = cell * 0.02, size = cell - 2 * g;
   // La Pala si riconosce dal tipo: quando viene usata perde `sp` ma resta a schermo finché sparisce.
   const pala = sp === 'bomb' || t >= BOMB;
-  const dough = t === DOUGH, coal = t === COAL, fire = sp === 'row' || sp === 'col';
+  const fire = sp === 'row' || sp === 'col';
   const tx = useMemo(() => Animated.add(Animated.multiply(tile.cv, cell), PAD + g), [tile, cell, g]);
   const ty = useMemo(() => Animated.add(Animated.multiply(tile.rv, cell), PAD + g), [tile, cell, g]);
   const rotate = useMemo(() => tile.rot.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] }), [tile]);
+  const source = pala ? board.pala : t === DOUGH ? (hp < 2 ? board.doughHalf : board.dough) : t === COAL ? board.coal : drawing(t, size);
+  const round = { borderRadius: size * 0.24 };
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.tile,
-        { width: size, height: size, borderRadius: size * 0.24, opacity: tile.op, transform: [{ translateX: tx }, { translateY: ty }, { scale: tile.sc }, { rotate }] },
-        pala && styles.bomb,
-        dough && styles.dough,
-        dough && hp < 2 && styles.doughHalf,
-        coal && styles.coal,
-        bell && styles.bellTile,
-        fire && styles.forno,
-        mark === 'sel' && styles.sel,
-        mark === 'hint' && styles.hint,
-      ]}
+      style={[styles.tile, { width: size, height: size, opacity: tile.op, transform: [{ translateX: tx }, { translateY: ty }, { scale: tile.sc }, { rotate }] }]}
     >
-      {fire ? <Forno t={t} dir={sp} size={size} /> : <Icon name={pala ? 'pala' : dough ? 'dough' : coal ? 'coal' : t} size={size * 0.86} />}
-      {lock && <View style={[styles.flour, { borderRadius: size * 0.2 }]} />}
+      {bell && <View style={[styles.fill, styles.bellRing, round]} />}
+      {mark && <View style={[styles.fill, mark === 'sel' ? styles.sel : styles.hint, round]} />}
+      {/* Il Forno è la brace con le frecce, e sopra l'ingrediente un po' più piccolo. */}
+      {fire && <Sprite source={sp === 'row' ? board.fornoRow : board.fornoCol} w={size} style={styles.fill} />}
+      <Sprite source={source} w={fire ? size * 0.66 : size} />
+      {lock && <Sprite source={board.flour} w={size} style={styles.fill} />}
       {/* Campanello: dice subito quante mosse regala. */}
       {bell && (
-        <View style={[styles.bell, { minWidth: size * 0.62, height: size * 0.44, borderRadius: size * 0.22 }]}>
+        <View style={[styles.bell, { minWidth: size * 0.62, height: size * 0.46, borderRadius: size * 0.23 }]}>
           <Text style={[styles.bellT, { fontSize: Math.max(11, size * 0.3) }]} allowFontScaling={false}>+{BELL_MOVES}</Text>
         </View>
       )}
@@ -47,13 +45,38 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, mark }) {
 
 function Effect({ e, cell }) {
   const v = useState(() => new Animated.Value(0))[0];
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: e.kind === 'beam' ? 380 : 850, useNativeDriver: true }).start(); }, [v, e.kind]);
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: e.kind === 'beam' ? 460 : e.kind === 'pop' ? 380 : 850, useNativeDriver: true }).start(); }, [v, e.kind]);
   if (e.kind === 'fly') return null; // disegnato da App, sopra tutto lo schermo
+  // Vampata lungo la fila: divampa dal centro e si assottiglia. Il disegno è orizzontale, per le colonne si gira.
   if (e.kind === 'beam') {
-    const pos = e.h
-      ? { left: PAD, right: PAD, top: PAD + e.i * cell + cell * 0.3, height: cell * 0.4 }
-      : { top: PAD, bottom: PAD, left: PAD + e.i * cell + cell * 0.3, width: cell * 0.4 };
-    return <Animated.View pointerEvents="none" style={[styles.beam, pos, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]} />;
+    const w = N * cell, h = cell * 1.5, mid = PAD + (e.i + 0.5) * cell;
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.effect, { left: e.h ? PAD : mid - w / 2, top: (e.h ? mid : PAD + w / 2) - h / 2 }, {
+          opacity: v.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] }),
+          transform: [{ rotate: e.h ? '0deg' : '90deg' }, { scaleX: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.35, 1, 1.04] }) }, { scaleY: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.5, 1.1, 0.35] }) }],
+        }]}
+      >
+        <Sprite source={board.blaze} w={w} h={h} />
+      </Animated.View>
+    );
+  }
+  // Un ingrediente raccolto lascia uno scoppio di briciole.
+  if (e.kind === 'pop') {
+    if (motion.reduce) return null;
+    const w = cell * 1.55;
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.effect, { left: PAD + (e.c + 0.5) * cell - w / 2, top: PAD + (e.r + 0.5) * cell - w / 2 }, {
+          opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.3, 0.92, 1.06] }) }],
+        }]}
+      >
+        <Sprite source={board.pop} w={w} />
+      </Animated.View>
+    );
   }
   return (
     <Animated.Text
@@ -145,10 +168,13 @@ export default function Board({ game, width }) {
   return (
     <View style={[styles.frame, { width, height: width + EDGE_TOP + EDGE_BOTTOM }]}>
     <View style={[styles.inner, { width: inner, height: inner, touchAction: 'none' }]} {...pan.panHandlers}>
+      <View style={styles.wood} pointerEvents="none"><Sprite source={board.wood} w={N * cell} /></View>
+      <View style={styles.rim} pointerEvents="none" />
       {[...game.tiles.values()].map((t) => (
         <Tile key={t.id} tile={t} t={t.t} sp={t.sp} hp={t.hp} lock={t.lock} bell={!!t.bell} cell={cell} mark={mark(t)} />
       ))}
-      {game.effects.map((e) => <Effect key={e.id} e={e} cell={cell} />)}
+      {/* Le briciole sotto, vampate e punti sopra. */}
+      {[...game.effects].sort((a, b) => (b.kind === 'pop') - (a.kind === 'pop')).map((e) => <Effect key={e.id} e={e} cell={cell} />)}
       {game.guide && <Hand guide={game.guide} cell={cell} />}
     </View>
     </View>
@@ -156,26 +182,20 @@ export default function Board({ game, width }) {
 }
 
 const styles = StyleSheet.create({
-  // Tagliere di legno: bordo chiaro illuminato da sopra, interno scuro e infarinato.
-  frame: { backgroundColor: C.woodLight, borderRadius: 22, padding: BORDER, alignSelf: 'center', borderTopWidth: EDGE_TOP, borderTopColor: C.woodEdge, borderBottomWidth: EDGE_BOTTOM, borderBottomColor: '#4e2f1a', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
-  inner: { backgroundColor: '#2a1810', borderRadius: 14, overflow: 'hidden' },
-  // Tessere: quadretti di pasta, con lo spigolo in alto più chiaro e quello in basso in ombra.
-  tile: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: C.cream, borderTopWidth: 2, borderTopColor: '#fffbf2', borderBottomWidth: 4, borderBottomColor: '#d9c29b' },
-  sel: { backgroundColor: C.saffron, borderColor: '#fff', borderWidth: 3, borderTopWidth: 3, borderTopColor: '#fff', borderBottomWidth: 3, borderBottomColor: '#fff' },
-  hint: { borderColor: C.tomato, borderWidth: 3, borderTopWidth: 3, borderTopColor: C.tomato, borderBottomWidth: 3, borderBottomColor: C.tomato },
-  bomb: { backgroundColor: C.saffron, borderColor: C.tomato, borderWidth: 3, borderTopColor: C.tomato, borderBottomColor: C.tomatoDark },
-  forno: { backgroundColor: '#f2701d', borderTopColor: '#ffab5e', borderBottomColor: '#9c3307' },
-  // Impasto crudo: panetto pallido; dopo il primo colpo è mezzo cotto (più scuro, bordo tratteggiato).
-  dough: { backgroundColor: '#e8d2a6', borderTopColor: '#f5e6c4', borderBottomColor: '#b89a66' },
-  doughHalf: { backgroundColor: '#c99a5b', borderWidth: 2, borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#7a4a22', borderStyle: 'dashed' },
-  coal: { backgroundColor: '#5a4a40', borderTopColor: '#7a665a', borderBottomColor: '#2b2320' },
-  // Farina sopra un ingrediente: velo bianco con bordo, l'ingrediente si intravede sotto.
-  flour: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.62)', borderWidth: 2, borderColor: '#fff', borderStyle: 'dashed' },
-  // Campanello: tessera bordata d'oro con il campanello nell'angolo.
-  bellTile: { borderWidth: 3, borderColor: C.saffron, borderTopColor: C.saffron, borderBottomColor: C.saffronDark },
-  bell: { position: 'absolute', right: -5, top: -5, paddingHorizontal: 3, backgroundColor: C.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  // Il tagliere: cornice di legno lucidata, piano chiaro infarinato con le caselle appena accennate.
+  frame: { backgroundColor: C.woodLight, backgroundImage: 'linear-gradient(180deg, #cf9458 0%, #9a6233 10%, #8a5530 90%, #5d361c 100%)', borderRadius: 20, paddingHorizontal: BORDER, paddingTop: BORDER + EDGE_TOP, alignSelf: 'center', boxShadow: '0 9px 15px rgba(20,5,0,.6), inset 0 1.5px 0 #ecbc84' },
+  inner: { backgroundColor: '#e9c792', borderRadius: 14, overflow: 'hidden' },
+  wood: { position: 'absolute', left: PAD, top: PAD },
+  rim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 14, boxShadow: 'inset 0 2px 7px rgba(70,30,5,.6), inset 0 0 0 1px rgba(90,45,15,.5)' },
+  tile: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center' },
+  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  sel: { left: -2, right: -2, top: -2, bottom: -2, backgroundColor: '#ffd75e', borderWidth: 3, borderColor: '#fff', boxShadow: '0 0 9px 2px rgba(214,64,43,.85)' },
+  hint: { left: -1, right: -1, top: -1, bottom: -1, backgroundColor: 'rgba(255,255,255,.55)', borderColor: C.tomato, borderWidth: 3 },
+  // Campanello: casella bordata d'oro con le mosse in regalo nell'angolo.
+  bellRing: { backgroundColor: 'rgba(255,214,94,.5)', borderWidth: 3, borderColor: C.saffron, boxShadow: '0 0 0 1.5px #8f5d0c' },
+  bell: { position: 'absolute', right: -4, top: -4, paddingHorizontal: 3, backgroundColor: C.tomato, backgroundImage: G.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', boxShadow: '0 1px 2px rgba(60,20,0,.6)' },
   bellT: { color: '#fff', fontFamily: F.display, includeFontPadding: false },
   hand: { position: 'absolute', left: 0, top: 0 },
-  beam: { position: 'absolute', backgroundColor: '#ffb347', borderRadius: 8, shadowColor: '#ff7a3d', shadowOpacity: 1, shadowRadius: 10 },
-  float: { position: 'absolute', userSelect: 'none', color: C.saffron, fontFamily: F.display, fontSize: 22, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.7)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  effect: { position: 'absolute' },
+  float: { position: 'absolute', userSelect: 'none', color: '#fff', fontFamily: F.display, fontSize: 25, textAlign: 'center', textShadowColor: '#5c1406', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 5 },
 });

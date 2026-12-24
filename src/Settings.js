@@ -2,16 +2,19 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { C, F } from './theme';
 import { Icon } from './icons';
 import { Text } from './Text';
+import { useLayout } from './layout';
+import { scaled } from './sheet';
 
 // Riga delle impostazioni: icona, scritta e interruttore. Tutta la riga si tocca.
 // `paper`: versione per le finestre di carta (pausa), con le scritte scure.
 function Setting({ on, icon, off, label, onPress, paper }) {
+  const { k } = useLayout(), styles = sheet(k);
   return (
     <Pressable
       onPress={onPress} hitSlop={4} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={[styles.icon, paper && styles.iconPaper]}><Icon name={on ? icon : off} size={paper ? 18 : 24} style={!on && styles.dim} /></View>
+      <View style={[styles.icon, paper && styles.iconPaper]}><Icon name={on ? icon : off} size={(paper ? 18 : 24) * k} style={!on && styles.dim} /></View>
       <Text style={[styles.label, paper && styles.ink]}>{label}</Text>
       <Text style={[styles.state, paper && styles.ink]}>{on ? 'Sì' : 'No'}</Text>
       <View style={[styles.track, paper && styles.trackPaper, on && styles.trackOn]}><View style={[styles.knob, on && styles.knobOn]} /></View>
@@ -21,6 +24,7 @@ function Setting({ on, icon, off, label, onPress, paper }) {
 
 // Suoni, musica e vibrazione: nella schermata Ordini e nella finestra di pausa.
 export default function Settings({ settings, paper }) {
+  const styles = sheet(useLayout().k);
   return (
     <View style={[styles.panel, paper && styles.panelPaper]}>
       <Setting paper={paper} on={settings.effects} icon="soundOn" off="soundOff" label="Effetti sonori" onPress={settings.toggleEffects} />
@@ -41,9 +45,10 @@ const styles = StyleSheet.create({
   state: { color: C.cream, fontFamily: F.body, fontSize: 13, opacity: 0.7 },
   ink: { color: C.wood },
   dim: { opacity: 0.45 },
-  track: { width: 44, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.2)', padding: 3 },
+  track: { width: 44, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.2)', padding: 3, boxShadow: 'inset 0 1px 3px rgba(40,15,0,.45)' },
   trackPaper: { backgroundColor: 'rgba(59,36,23,.25)' },
   trackOn: { backgroundColor: C.saffron },
-  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.cream },
-  knobOn: { transform: [{ translateX: 18 }] },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.cream, boxShadow: '0 1px 3px rgba(40,15,0,.5)' },
+  knobOn: { alignSelf: 'flex-end' },
 });
+const sheet = scaled(styles);

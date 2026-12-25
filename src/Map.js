@@ -143,7 +143,8 @@ export default function LevelMap({ game, onPick, onBook, settings, layout }) {
                   {open && !next && <View style={styles.stars}>{[0, 1, 2].map((s) => <Icon key={s} name={s < stars ? 'star' : 'starEmpty'} size={21 * k} />)}</View>}
                   {next && <View style={styles.play}><Enamel r={9 * k} bare /><Text style={styles.playT}>{resumable === i ? 'Riprendi' : 'Gioca'}</Text></View>}
                   {open && !next && resumable === i && <Text style={styles.badge}>in corso</Text>}
-                  {open && (lvl.dough || lvl.flour || lvl.coal) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={18 * k} /> : null}{lvl.coal ? <Icon name="coal" size={18 * k} /> : null}{lvl.flour ? <Icon name="flour" size={18 * k} /> : null}</View> : null}
+                  {/* Gli ingredienti bloccati qui non si segnano: sui foglietti il lucchetto vuol dire "ordine chiuso". */}
+                  {open && (lvl.dough || lvl.coal) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={18 * k} /> : null}{lvl.coal ? <Icon name="coal" size={18 * k} /> : null}</View> : null}
                 </Ticket>
               );
             })}

@@ -27,16 +27,18 @@ const jobs = [];
 const add = (name, code, opt = {}) => jobs.push({ name, code, ...opt });
 const sprite = (name, inner, px, shadow = '{ drop: 4, blur: 6, alpha: .55 }') => add(name, `Shading.raster(${inner}, ${px}, ${shadow})`);
 for (const [px, dir] of [[BIG, 'big'], [SMALL, 'small']]) {
-  for (const n of DRAWINGS) if (n !== 'doughHalf') sprite(`${dir}/${n}`, `await Shading.fit(DRAW.${n}, { up: 2.5${n === 'starEmpty' ? ', rim: 0' : ''} })`, px, n === 'starEmpty' ? '{ alpha: 0 }' : undefined);
+  for (const n of DRAWINGS) if (n !== 'doughHalf' && n !== 'plus2') sprite(`${dir}/${n}`, `await Shading.fit(DRAW.${n}, { up: 2.5${n === 'starEmpty' ? ', rim: 0' : ''} })`, px, n === 'starEmpty' ? '{ alpha: 0 }' : undefined);
 }
 sprite('board/dough', 'await Shading.fit(DRAW.dough, { up: 2.5, area: 96 })', BIG);
 sprite('board/doughHalf', 'await Shading.fit(DRAW.doughHalf, { up: 2.5, area: 96 })', BIG);
 sprite('board/coal', 'await Shading.fit(DRAW.coal, { up: 2, area: 92 })', BIG, "{ drop: 1.5, blur: 13, alpha: 1, color: '255,96,10' }");
-sprite('board/pala', 'Pieces.pala(await Shading.fit(DRAW.pala, { margin: 4 }))', BIG);
-sprite('board/fornoRow', "Pieces.forno('row')", BIG);
-sprite('board/fornoCol', "Pieces.forno('col')", BIG);
-add('board/flour', `Pieces.flour(${BIG})`);
+// Segni sugli ingredienti: Forno, lucchetto, mosse in regalo.
+for (const [n, k, right, bottom, outline] of [['fire', 0.52, 81, 95, 5], ['lock', 0.46, 88, 96], ['plus2', 0.42, 101.5, 88]]) {
+  sprite(`board/${n}`, `Pieces.mark(Shading.sculpt(DRAW.${n}${outline ? `, { outline: ${outline} }` : ''}), ${k}, ${right}, ${bottom})`, BIG, '{ drop: 1.5, blur: 3, alpha: .5 }');
+}
+for (const n of ['pala', 'bomb']) add(`board/${n}`, `Pieces.shine(await Shading.fit(DRAW.${n}, { up: 1 }), ${BIG})`);
 add('board/blaze', 'Fire.blaze(376, 74, { dpr: 2 })');
+add('board/boom', 'Fire.boom(272, { dpr: 2 })');
 sprite('board/pop', 'Pieces.pop()', 150, '{ alpha: 0 }');
 add('board/wood', 'Materials.board(132)', { jpg: 0.8 });
 add('pizza/raw', 'PizzaArt.crust(190, { baked: 0, dpr: 3 })');
@@ -57,7 +59,7 @@ for (const [id, w, h, seed, tongues] of [['left', 150, 176, 3, 0.85], ['right', 
 const PACKS = {
   attesa: /\/pizza$/, // mentre si carica
   titolo: /^scene\/(?!table)|\/calendar$/, // schermata iniziale
-  inizio: /^board\/(?!dough|coal|flour)|^pizza\/raw$|\/(tomato|mozzarella|basil|mushroom|olives|knife|fork|coin|fire|pala)$|^small\/(star|starEmpty|book|lock|timer|flour|dough|coal)$/, // prima partita e Ordini
+  inizio: /^board\/(?!dough|coal|lock|plus)|^pizza\/raw$|\/(tomato|mozzarella|basil|mushroom|olives|knife|fork|coin|fire|bomb|pala)$|^small\/(star|starEmpty|book|lock|timer|dough|coal)$/, // prima partita e Ordini
   disegni: /^(big|small)\//, // gli altri ingredienti e oggetti
   resto: /./,
 };

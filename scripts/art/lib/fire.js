@@ -1,4 +1,4 @@
-// Fuoco del forno a legna: fiamme a fasce di colore, vampata che brucia una fila, bocca del forno della schermata iniziale.
+// Fuoco: fiamme a fasce di colore, vampata che brucia una fila, scoppio della Bomba, bocca del forno della schermata iniziale.
 (() => {
   const { dice, noise, fbm, clamp, step, canvas, pixels } = window.Materials;
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -15,12 +15,22 @@
     });
   };
 
-  // Vampata orizzontale lunga quanto una fila della scacchiera.
+  // Vampata orizzontale lunga quanto una fila della scacchiera; le lingue si spengono prima del bordo dell'immagine.
   const blaze = (w, h, { seed = 12, dpr = 2 } = {}) => {
     const [c] = canvas(w, h, dpr), n = noise(seed), a = 1.4 / (h * dpr);
     return pixels(c, (px, py) => {
-      const x = px / c.width, v = Math.abs(py / c.height - 0.5) * 2, end = Math.min(x, 1 - x), I = 1.05 - v * 1.35 - Math.pow(1 - clamp(end / 0.07), 2) * 0.9 + (fbm(n, x * 13 + 3, (py / c.height) * 2.2 + 7, 3) - 0.5) * (0.5 + v * 1.5);
+      const x = px / c.width, v = Math.abs(py / c.height - 0.5) * 2, end = Math.min(x, 1 - x), I = 1.05 - v * 1.35 - step(0.74, 1, v) * 0.7 - Math.pow(1 - clamp(end / 0.07), 2) * 0.9 + (fbm(n, x * 13 + 3, (py / c.height) * 2.2 + 7, 3) - 0.5) * (0.5 + v * 1.5);
       return [...heat(I, a), 255 * step(0.02, 0.02 + 8 * a, I)];
+    });
+  };
+
+  // Scoppio della Bomba: palla di fuoco con le lingue verso fuori, tutta dentro il suo quadrato.
+  const boom = (w, { seed = 34, dpr = 2 } = {}) => {
+    const [c] = canvas(w, w, dpr), n = noise(seed), a = 1.5 / (w * dpr);
+    return pixels(c, (px, py) => {
+      const x = (px / c.width) * 2 - 1, y = (py / c.height) * 2 - 1, r = Math.hypot(x, y), t = Math.atan2(y, x), lobe = fbm(n, Math.cos(t) * 3.8 + 9 + x * 1.2, Math.sin(t) * 3.8 + 9 + y * 1.2, 3) - 0.5;
+      const I = 1.1 - r * 1.35 + lobe * (0.3 + r * 1.5) - step(0.92, 1, r) * 1.2;
+      return [...heat(I, a), 255 * step(0.06, 0.06 + 8 * a, I)];
     });
   };
 
@@ -47,5 +57,5 @@
     g.restore();
     return c;
   };
-  window.Fire = { flame, blaze, oven };
+  window.Fire = { flame, blaze, boom, oven };
 })();

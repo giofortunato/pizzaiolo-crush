@@ -128,7 +128,7 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
 | `src/layout.js`, `src/sheet.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet, con tutto più grande sull'iPad; testo che segue la dimensione scelta sul telefono, con un massimo |
 | `src/words.js` | Plurali e accordi dei testi ("un'Ortolana", "un Calzone") |
-| `src/Board.js` | Tagliere con la griglia animata (`Animated` + `PanResponder`), vampate, briciole e punteggi |
+| `src/Board.js` | Tagliere con la griglia animata (`Animated` + `PanResponder`), vampate, scoppi, briciole e punteggi |
 | `src/Pizza.js` | La pizza che si compone durante la partita, cruda sul banco e cotta quando è servita |
 | `src/Scene.js` | La pizzeria attorno al gioco: muro di mattoni, banco di marmo, riggiole, reggicomande e comande di carta |
 | `src/Hearth.js` | Il forno a legna acceso della schermata iniziale: fiamme e faville |
@@ -138,7 +138,7 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 | `src/icons.js` | Icone del gioco (`Icon`): niente emoji. Ingredienti e oggetti sono immagini, le sagome dei pulsanti SVG |
 | `src/art.js`, `src/art.web.js` | Elenco delle immagini in `assets/art` e dei file per il browser in `public/art`: **li scrive `npm run art`**, non si modificano a mano |
 | `src/Sprite.js`, `src/preload.js` | Mostrare un'immagine; sul web, scaricarle prima che servano (`*.web.js` è la versione per il browser) |
-| `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) |
+| `src/avatars.js` | Ritratti disegnati dei clienti (`face` in `src/data.js`) e le loro espressioni |
 | `src/data.js` | Ingredienti, livelli e frasi dei clienti: **qui si aggiungono nuovi ordini** |
 | `test/` | Test di regole, progressi, motore (`engine.js` gira senza telefono, con tempo accelerato) e immagini per il browser |
 | `scripts/sim.mjs` | Simulatore: gioca ogni ordine centinaia di volte per tarare la difficoltà |
@@ -149,25 +149,31 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 ## Regole
 
 - Allinea 3 o più ingredienti uguali.
-- **4 in fila → Forno**: brucia un'intera riga o colonna; le frecce sulla tessera dicono quale.
-- **5 in fila, a L o a T → Pala**: scambiala con un ingrediente per prenderli tutti. Due pale insieme svuotano la griglia.
+- **4 in fila → Forno**: l'ingrediente prende una fiamma; quando finisce in una fila brucia tutta la sua riga e tutta la sua colonna.
+- **4 a quadrato (2×2) → Bomba**: scambiala con un vicino qualsiasi e scoppia tutto attorno (21 caselle).
+- **5 in fila, a L o a T → Pala**: scambiala con un ingrediente per prenderli tutti.
+- **Due speciali insieme**: Forno + Forno scattano tutti e due; Bomba + Bomba fanno uno scoppio più grande (37 caselle);
+  Bomba + Forno bruciano tre righe e tre colonne; Pala + Forno e Pala + Bomba trasformano in Forni o in Bombe tutti gli
+  ingredienti di un tipo (con la Bomba quello che serve di più all'ordine); Pala + Pala svuota la griglia.
 - Completi l'ordine prima di finire le mosse e le mosse avanzate diventano punti bonus e stelle (da 1 a 3):
   3 stelle se avanzi almeno il 45% delle mosse di partenza, 2 dal 15%. Nel gran finale ogni mossa avanzata accende un
-  Forno: è solo spettacolo (il risultato è già salvato) e si salta con un tocco.
+  Forno o prepara una Bomba: è solo spettacolo (il risultato è già salvato) e si salta con un tocco.
+- **Il cliente reagisce**: esulta quando un colpo toglie almeno 14 pezzi o parte una reazione a catena (la prima volta con la
+  sua frase, `wow` in `src/data.js`), si spazientisce dopo 3 mosse di fila che non gli servono, si preoccupa se restano 3 mosse
+  o se il carbone si allarga. Le espressioni stanno in `src/avatars.js`.
 - Una mossa fatta mentre i pezzi cadono non va persa: parte appena la scacchiera è ferma.
 - Se stai fermo 5 secondi due tessere ondeggiano: è una mossa che serve all'ordine, non una qualsiasi.
-- **Ingredienti infarinati** (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
-- **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno) per cuocerlo.
-- **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno) lo toglie.
+- **Ingredienti bloccati**, col lucchetto (dal 6° ordine): non si spostano, ma se finiscono in una fila vengono via come gli altri.
+- **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno o di Bomba) per cuocerlo.
+- **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno o di Bomba) lo toglie.
   Se per 3 mosse non ne togli nessuno, brucia un ingrediente vicino e si allarga.
 - **Obiettivi in più**: alcuni clienti vogliono anche che **cuoci tutto l'impasto** (Napoli, Boscaiola, Friarielli)
-  o vedere **Forni o Pale accesi** (Würstel e patatine, Frutti di mare, Pizza del Nonno). Si leggono sulla comanda.
-- **Due speciali insieme**: Forno + Forno fa una croce, Pala + Forno trasforma in Forni tutti gli ingredienti di quel tipo.
+  o vedere **Forni, Bombe o Pale** (per esempio Würstel e patatine, Frutti di mare, Pizza del Nonno). Si leggono sulla comanda.
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse e non
   fanno allargare il carbone:
   Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
-- **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (13, in `TROPHIES` di
+- **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (14, in `TROPHIES` di
   `src/progress.js`): ognuno dà gettoni una volta sola, e si vedono a fine partita quando li raggiungi.
 - **Cliente paziente**: dopo 3 sconfitte di fila sullo stesso ordine regala 3 mosse, dopo 6 ne regala 5. Come quelle della
   Legna non contano per stelle e bonus, e servito l'ordine si riparte da zero (`PATIENCE` in `src/progress.js`).
@@ -190,10 +196,10 @@ npm test          # regole, progressi e motore (node:test, nessuna dipendenza in
 npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocando con attenzione (circa 20 secondi)
 ```
 
-Quando aggiungi o modifichi un ordine in `src/data.js`, lancia `npm run sim` e regola `moves`
+Quando aggiungi o modifichi un ordine in `src/data.js`, lancia `npm run sim` e regola `need` e `moves`
 finché la percentuale "a caso" scende piano piano da un ordine al successivo.
 Il simulatore conta anche il bollino "+2" dal 6° ordine, non le mosse regalate dal cliente paziente. Curva di riferimento "a caso": da ~99% (ordine 1)
-a ~50% (12), ~30% (20), ~20% (25-29) e sotto il 10% per la Pizza dello Chef, che chiude il primo giro.
+a ~55% (12), ~30% (20), ~20% (25-29) e ~10% per la Pizza dello Chef, che chiude il primo giro.
 
 ## Prossimi passi possibili
 

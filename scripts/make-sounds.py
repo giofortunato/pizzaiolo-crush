@@ -115,6 +115,8 @@ SOUNDS = {
     'special': lambda: seq(*(tone(0.07, note(n), vol=0.35, release=0.5) for n in ('C6', 'E6', 'G6', 'C7'))),
     # Forno / Pala in azione
     'fire': lambda: mix(noise(0.45, 0.5), tone(0.45, 180, 70, vol=0.25, release=0.8)),
+    # scoppia una Bomba: colpo secco e basso, poi il rombo che si spegne
+    'boom': lambda: mix(mix(noise(0.08, 0.9, 0.95, 0.5), noise(0.75, 0.75, 0.95, 0.05)), tone(0.6, 150, 38, vol=0.75, attack=0.002, release=0.9)),
     # il nonno brontola
     'nonno': lambda: seq(tone(0.16, 150, 120, soft_square, 0.35, vibrato=0.06), tone(0.22, 135, 95, soft_square, 0.35, vibrato=0.06), gap=0.04),
     # pizza servita: scaletta veloce, tre note di fanfara e accordo finale

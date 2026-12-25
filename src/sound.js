@@ -14,6 +14,7 @@ const SOURCES = {
   pop4: require('../assets/sounds/pop4.wav'),
   special: require('../assets/sounds/special.wav'),
   fire: require('../assets/sounds/fire.wav'),
+  boom: require('../assets/sounds/boom.wav'),
   nonno: require('../assets/sounds/nonno.wav'),
   win: require('../assets/sounds/win.wav'),
   lose: require('../assets/sounds/lose.wav'),

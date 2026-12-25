@@ -166,13 +166,31 @@ function Won({ list }) {
   );
 }
 
-// Il cliente fa un saltello quando parla.
-function Face({ face, talking }) {
+// Il cliente vive l'ordine: un balzo quando parla, saltelli quando esulta, scuote la testa quando si annoia o si
+// preoccupa, e ogni tanto sbatte gli occhi.
+const HOPS = { happy: [1, 0, 0.8, 0, 0.5, 0], wow: [1, 0] }, SHAKES = { bored: [-1, 1, -1, 1, 0], worried: [-0.6, 0.6, -0.6, 0.6, 0] };
+function Face({ face, mood, talking }) {
   const [styles, k] = useSheet();
   const sc = useBump(talking, true, !!talking);
+  const hop = useState(() => new Animated.Value(0))[0], shake = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    const steps = HOPS[mood] || SHAKES[mood], v = HOPS[mood] ? hop : shake;
+    if (!steps || motion.reduce) return;
+    const run = Animated.sequence(steps.map((toValue) => Animated.timing(v, { toValue, duration: 120, useNativeDriver: true })));
+    run.start();
+    return () => { run.stop(); v.setValue(0); };
+  }, [mood, hop, shake]);
+  const [shut, setShut] = useState(false);
+  useEffect(() => {
+    if (motion.reduce && !shut) return;
+    const t = setTimeout(() => setShut(!shut), shut ? 130 : 2500 + Math.random() * 3500);
+    return () => clearTimeout(t);
+  }, [shut]);
+  const translateY = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -9 * k] });
+  const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] });
   return (
-    <Animated.View style={[styles.faceWrap, { transform: [{ scale: sc }] }]}>
-      <Avatar id={face} size={48 * k} />
+    <Animated.View style={[styles.faceWrap, { transform: [{ translateY }, { rotate }, { scale: sc }] }]}>
+      <Avatar id={face} mood={mood || (shut ? 'blink' : null)} size={48 * k} />
     </Animated.View>
   );
 }
@@ -372,12 +390,12 @@ function GameScreen({ game, onMap, onMini, settings }) {
         <View style={styles.order}>
           <RailShade />
           <View style={styles.orderTop}>
-          <Face face={(talk && talk.face) || lvl.face} talking={talk ? talk.text : ''} />
+          <Face face={(talk && talk.face) || lvl.face} mood={talk && talk.face ? 'angry' : game.mood()} talking={talk ? talk.text : ''} />
           <View style={{ flex: 1 }}>
             {/* Cliente sopra, pizza sotto: insieme su una riga ("Quattro stagioni per il maresciallo") non ci stavano. */}
             <Text style={styles.orderNo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Ora di punta' : game.mode === 'daily' ? 'Pizza del giorno' : `Ordine ${game.lvlIdx + 1} · ${lvl.who}`}</Text>
             <Text style={styles.orderTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{rush ? 'Sala piena!' : lvl.pizza}</Text>
-            <Text style={[styles.orderSay, talk && talk.hot && styles.hot]} numberOfLines={2}>{talk ? talk.text : lvl.hi}</Text>
+            <Text style={[styles.orderSay, talk && talk.hot && styles.hot, talk && talk.loud && styles.loud]} numberOfLines={2}>{talk ? talk.text : lvl.hi}</Text>
           </View>
           {rush
             ? <Moves moves={game.timeLeft} label={game.timeLeft === 1 ? 'secondo' : 'secondi'} low={game.timeLeft <= 10 && !game.over} />
@@ -533,7 +551,8 @@ function GameModal({ game, onMap, onMini, settings }) {
         {game.mode === 'level' && game.lvlIdx === 0 && (
           <View style={styles.help}>
             <Help icon="hand">Allinea 3 ingredienti uguali per metterli sulla pizza.</Help>
-            <Help icon="fire"><Text style={styles.strong}>4 in fila</Text> accende il Forno: brucia una riga o colonna.</Help>
+            <Help icon="fire"><Text style={styles.strong}>4 in fila</Text> accende il Forno: brucia riga e colonna.</Help>
+            <Help icon="bomb"><Text style={styles.strong}>4 a quadrato</Text> crea la Bomba: scambiala con un vicino e scoppia tutto attorno.</Help>
             <Help icon="pala"><Text style={styles.strong}>5 in fila o a L/T</Text> crea la Pala: scambiala con un ingrediente per prenderli tutti.</Help>
           </View>
         )}
@@ -542,18 +561,19 @@ function GameModal({ game, onMap, onMini, settings }) {
             <Help icon="coin">Ogni stella nuova vale un <Text style={styles.strong}>gettone</Text>, e anche battere un record. Sotto la scacchiera li spendi negli attrezzi.</Help>
             <Help icon="knife"><Text style={styles.strong}>Coltello</Text> (1 gettone): toglie un ingrediente.</Help>
             <Help icon="fork"><Text style={styles.strong}>Forchetta</Text> (2 gettoni): infilza una riga intera.</Help>
-            <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni o Pale) per un effetto doppio.</Help>
+            <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni, Bombe o Pale) per un effetto doppio.</Help>
           </View>
         )}
         {lvl.make ? (
           <View style={styles.help}>
             {lvl.make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.fire, 'Forno', 'Forni')}</Text>: fai 4 in fila.</Help> : null}
+            {lvl.make.bomb ? <Help icon="bomb">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.bomb, 'Bomba', 'Bombe')}</Text>: fai un quadrato di 4.</Help> : null}
             {lvl.make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.pala, 'Pala', 'Pale')}</Text>: fai 5 in fila, o a L/T.</Help> : null}
           </View>
         ) : null}
-        {(lvl.flour || lvl.dough || lvl.coal) ? (
+        {(lvl.locks || lvl.dough || lvl.coal) ? (
           <View style={styles.help}>
-            {lvl.flour ? <Help icon="flour"><Text style={styles.strong}>Infarinati</Text> ({lvl.flour}): non si spostano. Mettili in fila con gli altri per liberarli.</Help> : null}
+            {lvl.locks ? <Help icon="lock"><Text style={styles.strong}>Bloccati</Text> ({lvl.locks}): non si spostano. Mettili in fila con gli altri per liberarli.</Help> : null}
             {lvl.dough ? <Help icon="dough"><Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.{lvl.cook ? ' Stavolta va cotto tutto!' : ''}</Help> : null}
             {lvl.coal ? <Help icon="coal"><Text style={styles.strong}>Carbone</Text> ({lvl.coal}): una fila lì accanto lo toglie. Se per {COAL_TURNS} mosse non ne togli, si allarga.</Help> : null}
           </View>
@@ -617,7 +637,10 @@ function GameModal({ game, onMap, onMini, settings }) {
             <Pop key={i} delay={500 + i * 220}><Icon name={i < modal.stars ? 'star' : 'starEmpty'} size={(i === 1 ? 60 : 48) * k} /></Pop>
           ))}
         </View>
-        <Text style={styles.quote}>“{lvl.win}”</Text>
+        <View style={styles.thanks}>
+          <Avatar id={lvl.face} mood="happy" size={52 * k} />
+          <Text style={[styles.quote, styles.thanksT]}>“{lvl.win}”</Text>
+        </View>
         <Text style={styles.small}>Mosse avanzate: {modal.left + modal.gifts}{modal.gifts > 0 ? `, di cui ${modal.gifts} ${modal.gifts === 1 ? 'regalata' : 'regalate'}` : ''} (+{modal.bonus} punti). Totale {game.score} punti.{modal.record ? ' Nuovo record!' : ''}</Text>
         {(modal.gained > 0 || modal.streak > 0) && (
           <View style={styles.rewardRow}>
@@ -722,6 +745,7 @@ const styles = StyleSheet.create({
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 18.5, marginTop: -1 },
   orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.85, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
   hot: { color: C.tomato, opacity: 1, fontFamily: F.bodyBold },
+  loud: { color: C.tomato, opacity: 1, fontFamily: F.display, fontSize: 16 },
   moves: { backgroundColor: C.tomato, backgroundImage: G.tomato, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', minWidth: 62, borderBottomWidth: 4, borderBottomColor: C.tomatoEdge, boxShadow: '0 3px 5px rgba(60,20,0,.35)' },
   movesLow: { backgroundColor: C.saffron, backgroundImage: G.saffron, borderBottomColor: C.saffronEdge },
   movesInk: { color: C.wood, textShadowColor: 'rgba(255,255,255,.5)' },
@@ -773,6 +797,8 @@ const styles = StyleSheet.create({
   h2: { color: C.wood, fontFamily: F.display, fontSize: 25, textAlign: 'center', marginVertical: 4, lineHeight: 29 },
   p: { color: C.wood, fontFamily: F.body, fontSize: 15.5, textAlign: 'center', marginVertical: 4 },
   quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.88 },
+  thanks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginVertical: 2 },
+  thanksT: { flexShrink: 1, textAlign: 'left' },
   small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.78, marginTop: 2 },
   warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold },
   gift: { color: C.basilDark, opacity: 1, fontFamily: F.bodyBold },

@@ -1,16 +1,18 @@
 // Regole pure del gioco: niente React, niente animazioni, niente suoni.
 // Lavorano su una griglia N×N di celle { t, sp, hp, lock } (o null se vuota),
 // quindi si possono provare con `npm test` e usare in scripts/sim.mjs.
-import { N, BOMB, DOUGH, COAL, T } from './data.js';
+import { N, PALA, BOMB, DOUGH, COAL, T } from './data.js';
 
 export const keyOf = (r, c) => r * N + c;
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-// Un ingrediente vero (non impasto crudo, non carbone, non Pala).
+// Un ingrediente vero (non impasto crudo, non carbone, non Pala né Bomba).
 export const isIng = (x) => !!x && x.t < COAL;
 // Ostacoli che si tolgono colpendoli o facendo file lì accanto: impasto crudo e carbone.
 const isBlock = (x) => !!x && (x.t === DOUGH || x.t === COAL);
-// Il giocatore può spostarla? Impasto crudo, carbone e ingredienti infarinati no.
+// Pala e Bomba: oggetti che si usano scambiandoli con un vicino qualsiasi, senza bisogno di fare fila.
+export const isTool = (x) => !!x && (x.t === PALA || x.t === BOMB);
+// Il giocatore può spostarla? Impasto crudo, carbone e ingredienti col lucchetto no.
 export const canMove = (x) => !!x && !isBlock(x) && !x.lock;
 
 export function tAt(grid, r, c) {
@@ -18,7 +20,7 @@ export function tAt(grid, r, c) {
   return isIng(x) ? x.t : -1;
 }
 
-// Tutte le file da 3 o più, orizzontali (h: true) e verticali.
+// Tutte le file da 3 o più, orizzontali (h: true) e verticali, e i quadrati di quattro (sq: true).
 export function findMatches(grid) {
   const g = [];
   for (let r = 0; r < N; r++) {
@@ -39,6 +41,10 @@ export function findMatches(grid) {
       r = e;
     }
   }
+  for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+    const t = tAt(grid, r, c), cells = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
+    if (t >= 0 && cells.every(([y, x]) => tAt(grid, y, x) === t)) g.push({ sq: true, t, cells });
+  }
   return g;
 }
 
@@ -46,11 +52,11 @@ export function swapCells(grid, r1, c1, r2, c2) {
   const a = grid[r1][c1]; grid[r1][c1] = grid[r2][c2]; grid[r2][c2] = a;
 }
 
-// Scambiare queste due celle vicine ha effetto? Sì se una è una Pala, se sono due speciali o se nasce una fila.
+// Scambiare queste due celle vicine ha effetto? Sì se una è una Pala o una Bomba, se sono due speciali o se nasce una fila.
 export function isMove(grid, r1, c1, r2, c2) {
   const a = grid[r1] && grid[r1][c1], b = grid[r2] && grid[r2][c2];
   if (!canMove(a) || !canMove(b)) return false;
-  if (a.sp === 'bomb' || b.sp === 'bomb' || (a.sp && b.sp)) return true;
+  if (isTool(a) || isTool(b) || (a.sp && b.sp)) return true;
   swapCells(grid, r1, c1, r2, c2);
   const ok = findMatches(grid).length > 0;
   swapCells(grid, r1, c1, r2, c2);
@@ -63,10 +69,10 @@ export function findMoves(grid, onlyFirst = false) {
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const a = grid[r][c];
     if (!canMove(a)) continue;
-    const bomb = a.sp === 'bomb';
-    for (const [dr, dc] of bomb ? DIRS : [[0, 1], [1, 0]]) {
+    const tool = isTool(a);
+    for (const [dr, dc] of tool ? DIRS : [[0, 1], [1, 0]]) {
       const r2 = r + dr, c2 = c + dc, b = grid[r2] && grid[r2][c2];
-      if (!b || (!bomb && b.sp === 'bomb')) continue; // la Pala è già contata dalla sua cella
+      if (!b || (!tool && isTool(b))) continue; // Pala e Bomba sono già contate dalla loro cella
       if (!isMove(grid, r, c, r2, c2)) continue;
       out.push([[r, c], [r2, c2]]);
       if (onlyFirst) return out;
@@ -80,13 +86,13 @@ export function findMove(grid) { return findMoves(grid, true)[0] || null; }
 
 // Quanto serve all'ordine una mossa, guardando solo il primo effetto (quello che si capisce a occhio, senza le cadute):
 // un punto per ingrediente richiesto, due per carbone tolto, impasto da cuocere colpito, bollino preso
-// e per ogni Forno o Pala che il cliente vuole vedere. Zero = mossa valida ma inutile.
+// e per ogni speciale che il cliente vuole vedere. Zero = mossa valida ma inutile.
 export function moveValue(grid, [[r1, c1], [r2, c2]], lvl, got = {}, made = {}) {
   const g = grid.map((row) => row.map((x) => x && plainCell(x)));
   const left = (t) => (lvl.need[t] || 0) - (got[t] || 0);
   const a = g[r1][c1], b = g[r2][c2];
   swapCells(g, r1, c1, r2, c2);
-  const combo = comboClear(g, a, b, () => 0);
+  const combo = comboClear(g, a, b, (t) => left(t) > 0);
   const groups = combo ? [] : findMatches(g);
   const clear = new Set(combo ? combo.keys : groups.flatMap((m) => m.cells.map(([r, c]) => keyOf(r, c))));
   const create = combo ? new Map() : planSpecials(groups, (r, c) => g[r][c] === a || g[r][c] === b);
@@ -101,9 +107,9 @@ export function moveValue(grid, [[r1, c1], [r2, c2]], lvl, got = {}, made = {}) 
     if (took[x.t] <= left(x.t)) v++;
   }
   if (lvl.cook) v += 2 * res.damaged.length;
-  if (lvl.make) for (const k of ['fire', 'pala']) {
-    const n = res.created.filter((x) => (x.sp === 'bomb') === (k === 'pala')).length;
-    v += 2 * Math.max(0, Math.min(n, (lvl.make[k] || 0) - (made[k] || 0)));
+  if (lvl.make) {
+    const now = countMade({}, res.created);
+    for (const k in lvl.make) v += 2 * Math.max(0, Math.min(now[k] || 0, lvl.make[k] - (made[k] || 0)));
   }
   return v;
 }
@@ -118,18 +124,22 @@ export function usefulMove(grid, lvl, got, made, { best = false, rnd = Math.rand
   return list[Math.floor(rnd() * list.length)].m;
 }
 
-// Quali tessere speciali nascono da questi gruppi: Map cella -> 'row' | 'col' | 'bomb'.
-// 4 in fila = Forno (riga o colonna), 5 in fila o incrocio a L/T = Pala.
+// Quali tessere speciali nascono da questi gruppi: Map cella -> 'fire' | 'bomb' | 'pala'.
+// 5 in fila o a L/T = Pala, 4 in fila = Forno, 4 a quadrato = Bomba. Prima le più forti:
+// un gruppo con dentro una cella già diventata speciale non ne fa nascere un'altra.
 // `isSwapped(r, c)` dice se la cella è una delle due appena scambiate: la speciale nasce lì.
 export function planSpecials(groups, isSwapped = () => false) {
   const create = new Map(), inH = new Set(), inV = new Set();
-  for (const g of groups) for (const [r, c] of g.cells) (g.h ? inH : inV).add(keyOf(r, c));
-  for (const k of inH) if (inV.has(k)) create.set(k, 'bomb');
-  for (const g of groups) {
-    if (g.cells.length < 4 || g.cells.some(([r, c]) => create.has(keyOf(r, c)))) continue;
+  const lines = groups.filter((g) => !g.sq);
+  for (const g of lines) for (const [r, c] of g.cells) (g.h ? inH : inV).add(keyOf(r, c));
+  for (const k of inH) if (inV.has(k)) create.set(k, 'pala');
+  const born = (g, sp) => {
+    if (g.cells.some(([r, c]) => create.has(keyOf(r, c)))) return;
     const pos = g.cells.find(([r, c]) => isSwapped(r, c)) || g.cells[g.cells.length >> 1];
-    create.set(keyOf(pos[0], pos[1]), g.cells.length >= 5 ? 'bomb' : g.h ? 'row' : 'col');
-  }
+    create.set(keyOf(pos[0], pos[1]), sp);
+  };
+  for (const g of lines) if (g.cells.length >= 4) born(g, g.cells.length >= 5 ? 'pala' : 'fire');
+  for (const g of groups) if (g.sq) born(g, 'bomb');
   return create;
 }
 
@@ -138,33 +148,54 @@ export function posOf(grid, x) {
   return null;
 }
 
+// Le celle colpite da una Bomba in (r, c) che arriva a `d` celle di distanza: un quadrato senza gli angoli.
+export const BLAST = 2;
+export function around(r, c, d = BLAST) {
+  const out = [];
+  for (let y = Math.max(0, r - d); y <= Math.min(N - 1, r + d); y++) for (let x = Math.max(0, c - d); x <= Math.min(N - 1, c + d); x++) {
+    if ((y - r) ** 2 + (x - c) ** 2 <= d * d + 1) out.push(keyOf(y, x));
+  }
+  return out;
+}
+
 /**
- * Scambio tra tessere speciali (a e b sono già al nuovo posto). Dice quali celle svuotare:
- *   Forno + Forno           -> 'cross': una riga e una colonna insieme
+ * Scambio che usa una speciale (a e b sono già al nuovo posto). Dice quali celle svuotare:
+ *   Forno + Forno           -> 'double': scattano tutti e due
+ *   Bomba + ingrediente     -> 'bomb':  scoppia tutto attorno a dove è arrivata
+ *   Bomba + Bomba           -> 'boom':  uno scoppio solo, più grande
+ *   Bomba + Forno           -> 'cross': tre righe e tre colonne
  *   Pala + ingrediente      -> 'type':  tutti gli ingredienti di quel tipo
  *   Pala + Forno            -> 'fire':  tutti quelli di quel tipo diventano Forni e scattano
+ *   Pala + Bomba            -> 'party': tutti quelli del tipo che serve di più (`wanted`) scoppiano come Bombe
  *   Pala + Pala             -> 'all':   tutta la scacchiera
  * Restituisce null se è uno scambio normale, da giudicare con findMatches().
  */
-export function comboClear(grid, a, b, rnd = Math.random) {
-  if (a.sp !== 'bomb' && b.sp !== 'bomb') {
-    if (!a.sp || !b.sp) return null;
-    a.sp = 'row'; b.sp = 'col';
-    return { kind: 'cross', keys: [keyOf(...posOf(grid, a)), keyOf(...posOf(grid, b))] };
+export function comboClear(grid, a, b, wanted = () => false) {
+  const at = (x) => keyOf(...posOf(grid, x));
+  if (a.sp !== 'pala' && b.sp !== 'pala') {
+    if (!a.sp || !b.sp) return isTool(a) || isTool(b) ? { kind: 'bomb', keys: [at(isTool(a) ? a : b)] } : null;
+    const keys = [at(a), at(b)];
+    if (a.sp === 'fire' && b.sp === 'fire') return { kind: 'double', keys };
+    // un colpo solo, dalla cella dove è arrivata la tessera spostata
+    const kind = a.sp === b.sp ? 'boom' : 'cross';
+    a.sp = kind; b.sp = null;
+    return { kind, keys };
   }
-  const bomb = a.sp === 'bomb' ? a : b, other = bomb === a ? b : a;
+  const pala = a.sp === 'pala' ? a : b, other = pala === a ? b : a;
   let keys, kind;
-  if (other.sp === 'bomb') {
+  if (other.sp === 'pala') {
     kind = 'all'; keys = [];
     for (let i = 0; i < N * N; i++) keys.push(i);
     other.sp = null;
   } else {
-    kind = other.sp ? 'fire' : 'type';
-    keys = ofType(grid, other.t);
-    if (other.sp) for (const k of keys) { const x = grid[Math.floor(k / N)][k % N]; if (!x.sp) x.sp = rnd() < 0.5 ? 'row' : 'col'; }
+    const bomb = other.sp === 'bomb';
+    kind = bomb ? 'party' : other.sp ? 'fire' : 'type';
+    keys = ofType(grid, bomb ? commonType(grid, wanted) : other.t);
+    if (other.sp) for (const k of keys) { const x = grid[Math.floor(k / N)][k % N]; if (!x.sp) x.sp = other.sp; }
+    if (bomb) keys.push(at(other));
   }
-  bomb.sp = null;
-  keys.push(keyOf(...posOf(grid, bomb)));
+  pala.sp = null;
+  keys.push(at(pala));
   return { kind, keys };
 }
 
@@ -188,14 +219,14 @@ export function commonType(grid, wanted = () => false) {
 
 /**
  * Toglie dalla griglia le celle di `clear` (Set di chiavi), con tutto quello che ne segue:
- * - le speciali colpite scattano a catena (riga, colonna, Pala);
+ * - le speciali colpite scattano a catena (il Forno brucia riga e colonna, la Bomba scoppia attorno, la Pala prende un tipo di ingrediente);
  * - le celle in `create` non spariscono ma diventano speciali;
  * - impasto crudo e carbone vicini a una fila (o colpiti da una speciale) perdono un colpo, a zero spariscono.
  * Modifica `grid` e `clear`. Restituisce cosa è successo, per animazioni e punteggio.
  */
 export function clearStep(grid, clear, create = new Map(), wanted = () => false) {
   const matched = [...clear];
-  const beams = [];
+  const rows = new Set(), cols = new Set(), blasts = [];
   let fired = false;
   const queue = [...clear], seen = new Set();
   while (queue.length) {
@@ -206,9 +237,16 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     if (!x || !x.sp || create.has(k)) continue;
     fired = true;
     let extra = [];
-    if (x.sp === 'row') { for (let i = 0; i < N; i++) extra.push(keyOf(r, i)); beams.push({ h: true, i: r }); }
-    else if (x.sp === 'col') { for (let i = 0; i < N; i++) extra.push(keyOf(i, c)); beams.push({ h: false, i: c }); }
-    else if (x.sp === 'bomb') extra = ofType(grid, commonType(grid, wanted));
+    if (x.sp === 'pala') extra = ofType(grid, commonType(grid, wanted));
+    else if (x.sp === 'bomb' || x.sp === 'boom') {
+      const d = x.sp === 'boom' ? BLAST + 1 : BLAST;
+      extra = around(r, c, d);
+      blasts.push({ r, c, d });
+    } else for (const j of x.sp === 'cross' ? [-1, 0, 1] : [0]) { // il Forno; con la Bomba, tre righe e tre colonne
+      const y = r + j, z = c + j;
+      if (y >= 0 && y < N) { rows.add(y); for (let i = 0; i < N; i++) extra.push(keyOf(y, i)); }
+      if (z >= 0 && z < N) { cols.add(z); for (let i = 0; i < N; i++) extra.push(keyOf(i, z)); }
+    }
     for (const e of extra) if (!clear.has(e)) { clear.add(e); queue.push(e); }
   }
 
@@ -217,6 +255,7 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     const x = grid[Math.floor(k / N)][k % N];
     if (!x) continue;
     x.sp = sp; x.lock = false;
+    if (sp === 'pala') x.t = PALA;
     if (sp === 'bomb') x.t = BOMB;
     created.push(x);
   }
@@ -246,7 +285,8 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     x.hp--;
     if (x.hp <= 0) { removed.push({ x, r, c }); grid[r][c] = null; } else damaged.push(x);
   }
-  return { beams, fired, created, removed, damaged };
+  const beams = [...[...rows].map((i) => ({ h: true, i })), ...[...cols].map((i) => ({ h: false, i }))];
+  return { beams, blasts, fired, created, removed, damaged };
 }
 
 // Fa cadere le celle nei buchi. Restituisce chi si è mosso e quali celle in alto restano da riempire
@@ -267,7 +307,7 @@ export function collapse(grid) {
 }
 
 // Scacchiera iniziale: nessuna fila già fatta, almeno una mossa possibile, più gli ostacoli del livello
-// (`dough` panetti di impasto crudo, `coal` pezzi di carbone, `flour` ingredienti infarinati).
+// (`dough` panetti di impasto crudo, `coal` pezzi di carbone, `locks` ingredienti col lucchetto).
 export function newBoard(lvl, rnd = Math.random) {
   const pick = () => lvl.types[Math.floor(rnd() * lvl.types.length)];
   for (;;) {
@@ -278,7 +318,8 @@ export function newBoard(lvl, rnd = Math.random) {
         let t;
         do { t = pick(); } while (
           (c >= 2 && g[r][c - 1].t === t && g[r][c - 2].t === t) ||
-          (r >= 2 && g[r - 1][c].t === t && g[r - 2][c].t === t)
+          (r >= 2 && g[r - 1][c].t === t && g[r - 2][c].t === t) ||
+          (r >= 1 && c >= 1 && g[r - 1][c].t === t && g[r][c - 1].t === t && g[r - 1][c - 1].t === t)
         );
         g[r].push({ t, sp: null, hp: 0, lock: false });
       }
@@ -286,11 +327,11 @@ export function newBoard(lvl, rnd = Math.random) {
     const cells = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
     for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const s = cells[i]; cells[i] = cells[j]; cells[j] = s; }
-    let dough = lvl.dough || 0, coal = lvl.coal || 0, flour = lvl.flour || 0;
+    let dough = lvl.dough || 0, coal = lvl.coal || 0, locks = lvl.locks || 0;
     for (const [r, c] of cells) {
       if (dough > 0 && r >= 3) { g[r][c].t = DOUGH; g[r][c].hp = 2; dough--; }
       else if (coal > 0 && r >= 2) { g[r][c].t = COAL; g[r][c].hp = 1; coal--; }
-      else if (flour > 0) { g[r][c].lock = true; flour--; }
+      else if (locks > 0) { g[r][c].lock = true; locks--; }
     }
     if (findMove(g)) return g;
   }
@@ -314,21 +355,26 @@ export function spreadCoal(grid, rnd = Math.random) {
 
 export const countOf = (grid, t) => grid.reduce((n, row) => n + row.filter((x) => x && x.t === t).length, 0);
 
-// Speciali appena create da file (non da scambi): quanti Forni e quante Pale.
+// Speciali appena create da file (non da scambi): quanti Forni, quante Bombe e quante Pale.
 export function countMade(made, created) {
-  for (const x of created) { const k = x.sp === 'bomb' ? 'pala' : 'fire'; made[k] = (made[k] || 0) + 1; }
+  for (const { sp } of created) made[sp] = (made[sp] || 0) + 1;
   return made;
 }
 
-// Obiettivi dell'ordine: ingredienti, impasto da cuocere, Forni e Pale da accendere.
+// Le speciali che un cliente può chiedere (`make` in data.js), col nome che hanno sulla comanda.
+const MAKES = { fire: 'Forni da accendere', bomb: 'Bombe da preparare', pala: 'Pale da preparare' };
+
+// Obiettivi dell'ordine: ingredienti, impasto da cuocere, Forni, Bombe e Pale.
 // Ognuno ha `icon` (nome o numero per <Icon>), `need` e `left` (quanti ne mancano).
 export function goalsOf(lvl, got, made, grid) {
   const out = Object.keys(lvl.need).map((k) => ({
     id: 'i' + k, icon: +k, name: T[k].n, need: lvl.need[k], left: Math.max(0, lvl.need[k] - (got[k] || 0)),
   }));
   if (lvl.cook) out.push({ id: 'cook', icon: 'dough', name: 'Impasto da cuocere', need: lvl.dough || 0, left: countOf(grid, DOUGH) });
-  if (lvl.make && lvl.make.fire) out.push({ id: 'fire', icon: 'fire', name: 'Forni da accendere', need: lvl.make.fire, left: Math.max(0, lvl.make.fire - (made.fire || 0)) });
-  if (lvl.make && lvl.make.pala) out.push({ id: 'pala', icon: 'pala', name: 'Pale da preparare', need: lvl.make.pala, left: Math.max(0, lvl.make.pala - (made.pala || 0)) });
+  for (const k in MAKES) {
+    const need = (lvl.make && lvl.make[k]) || 0;
+    if (need) out.push({ id: k, icon: k, name: MAKES[k], need, left: Math.max(0, need - (made[k] || 0)) });
+  }
   return out;
 }
 
@@ -355,11 +401,12 @@ export function validGrid(grid) {
     if (!Array.isArray(row) || row.length !== N) return false;
     for (const x of row) {
       if (!x || !Number.isInteger(x.t)) return false;
-      if (!(x.t >= 0 && x.t < T.length) && x.t !== DOUGH && x.t !== COAL && x.t !== BOMB) return false;
+      if (!(x.t >= 0 && x.t < T.length) && ![DOUGH, COAL, PALA, BOMB].includes(x.t)) return false;
       if (x.t === COAL && x.hp !== 1) return false;
-      if (x.sp != null && !['row', 'col', 'bomb'].includes(x.sp)) return false;
+      if (x.sp != null && !['fire', 'bomb', 'pala', 'row', 'col'].includes(x.sp)) return false;
       if (x.t === DOUGH && !(x.hp >= 1 && x.hp <= 2)) return false;
-      if ((x.t === BOMB) !== (x.sp === 'bomb')) return false;
+      const { sp } = plainCell(x);
+      if ((x.t === PALA) !== (sp === 'pala') || (x.t === BOMB) !== (sp === 'bomb')) return false;
       if (x.bell != null && x.bell !== true) return false; // su una cella non ingrediente si ignora (vedi plainCell)
     }
   }
@@ -367,9 +414,11 @@ export function validGrid(grid) {
 }
 
 // `bell` (campanello) c'è solo quando è vero e solo sugli ingredienti, così le celle normali restano come prima.
-export const plainCell = (x) => ({ t: x.t, sp: x.sp || null, hp: x.hp || 0, lock: !!x.lock, ...(x.bell && isIng(x) ? { bell: true } : {}) });
+// Nei vecchi salvataggi il Forno era 'row' o 'col', secondo cosa bruciava, e la Pala si chiamava 'bomb'.
+const spOf = (x) => (x.sp === 'row' || x.sp === 'col' ? 'fire' : x.sp === 'bomb' && x.t === PALA ? 'pala' : x.sp || null);
+export const plainCell = (x) => ({ t: x.t, sp: spOf(x), hp: x.hp || 0, lock: !!x.lock, ...(x.bell && isIng(x) ? { bell: true } : {}) });
 
-// Campanello: mette `bell` su un ingrediente normale a caso (non speciale, non infarinato). Restituisce la cella, o null.
+// Campanello: mette `bell` su un ingrediente normale a caso (non speciale, non bloccato). Restituisce la cella, o null.
 export const countBells = (grid) => grid.reduce((n, row) => n + row.filter((x) => x && x.bell).length, 0);
 export function placeBell(grid, rnd = Math.random) {
   const options = [];

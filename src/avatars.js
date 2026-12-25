@@ -169,10 +169,35 @@ function hat(p) {
   }
 }
 
+// Espressioni: `brow` sopracciglia, `mouth` bocca (`tache` è la versione sotto i baffi), `open` bocca aperta,
+// `eyes` 'smile' (strizzati dalle risate), 'wide' (sgranati), 'half' (palpebre a mezz'asta) o 'shut' (chiusi).
+const CALM = { brow: 'M35 40 Q41 36 46 39 M54 39 Q59 36 65 40', mouth: 'M42 60 Q50 68 58 60', tache: 'M44 63 Q50 67 56 63', blush: 0.45 };
+const MOODS = {
+  blink: { ...CALM, eyes: 'shut' }, // un attimo solo, ogni tanto (vedi Face in App.js)
+  happy: { eyes: 'smile', brow: 'M34 37 Q40 32 46 36 M54 36 Q60 32 66 37', mouth: 'M39 58 Q50 62 61 58 Q60 73 50 73 Q40 73 39 58 Z', tache: 'M41 62 Q50 65 59 62 Q58 74 50 74 Q42 74 41 62 Z', open: true, blush: 0.75 },
+  wow: { eyes: 'wide', brow: 'M34 35 Q40 30 46 34 M54 34 Q60 30 66 35', mouth: 'M50 58 C57 58 57 72 50 72 C43 72 43 58 50 58 Z', tache: 'M50 61 C56 61 56 73 50 73 C44 73 44 61 50 61 Z', open: true, blush: 0.45 },
+  worried: { brow: 'M34 41 Q39 37 46 35 M54 35 Q61 37 66 41', mouth: 'M41 65 Q45.5 60 50 63.5 Q54.5 67 59 62.5', tache: 'M43 67 Q46.5 63 50 65.5 Q53.5 68 57 64.5', sweat: true },
+  bored: { eyes: 'half', brow: 'M35 39 L46 39.5 M54 36 L65 34', mouth: 'M43 65 L58 62', tache: 'M44 66 L57 64' },
+  angry: { brow: 'M34 37 L46 42 M66 37 L54 42', mouth: 'M42 66 Q50 60 58 66', tache: 'M42 66 Q50 60 58 66' },
+};
+
+function Eyes({ look, p, y }) {
+  const r = look === 'wide' ? 2.8 : p.kid ? 3.8 : 3.2;
+  if (look === 'smile') return <Path d={`M36 ${y + 2} Q41 ${y - 5} 46 ${y + 2} M54 ${y + 2} Q59 ${y - 5} 64 ${y + 2}`} stroke={O} strokeWidth={3} {...line} />;
+  if (look === 'shut') return <Path d={`M37 ${y} Q41 ${y + 3} 45 ${y} M55 ${y} Q59 ${y + 3} 63 ${y}`} stroke={O} strokeWidth={2.6} {...line} />;
+  return [41, 59].map((x) => (
+    <G key={x}>
+      {look === 'wide' && <Circle cx={x} cy={y} r={6.2} fill="#fff" stroke={O} strokeWidth={2} />}
+      <Circle cx={x} cy={y} r={r} fill={O} />
+      {!look && <Circle cx={x + 1} cy={y - 1} r={1} fill="#fff" />}
+      {look === 'half' && <Path d={`M${x - 5} ${y - 0.5} A5 5 0 0 1 ${x + 5} ${y - 0.5} Z`} fill={shade(p.skin, 0.9)} stroke={O} strokeWidth={2.2} strokeLinejoin="round" />}
+    </G>
+  ));
+}
+
 function Person({ p, mood }) {
-  const skinD = shade(p.skin);
-  const angry = mood === 'angry';
-  const ey = p.kid ? 49 : 47, er = p.kid ? 3.8 : 3.2;
+  const skinD = shade(p.skin), look = MOODS[mood] || CALM, angry = mood === 'angry';
+  const ey = p.kid ? 49 : 47, lips = p.mustache ? look.tache : look.mouth;
   return (
     <G>
       {hairBack(p)}
@@ -190,31 +215,25 @@ function Person({ p, mood }) {
       {p.beard === 'long' && <Path d="M27 48 C26 74 40 94 50 96 C60 94 74 74 73 48 C68 62 60 63 50 63 C40 63 32 62 27 48 Z" fill={p.hair} {...out} />}
       {hairFront(p)}
       {/* occhi e sopracciglia */}
-      <Circle cx={41} cy={ey} r={er} fill={O} />
-      <Circle cx={59} cy={ey} r={er} fill={O} />
-      <Circle cx={42} cy={ey - 1} r={1} fill="#fff" />
-      <Circle cx={60} cy={ey - 1} r={1} fill="#fff" />
-      {angry
-        ? <Path d="M34 37 L46 42 M66 37 L54 42" stroke={O} strokeWidth={3.5} {...line} />
-        : <Path d="M35 40 Q41 36 46 39 M54 39 Q59 36 65 40" stroke={p.style === 'bald' || p.old ? '#9a8f86' : p.hair} strokeWidth={3} {...line} />}
+      <Eyes look={look.eyes} p={p} y={ey} />
+      <Path d={look.brow} stroke={angry ? O : p.style === 'bald' || p.old ? '#9a8f86' : p.hair} strokeWidth={angry ? 3.5 : 3} {...line} />
       {p.glasses && <G><Circle cx={41} cy={ey} r={7.5} fill="rgba(255,255,255,.25)" stroke={O} strokeWidth={2.5} /><Circle cx={59} cy={ey} r={7.5} fill="rgba(255,255,255,.25)" stroke={O} strokeWidth={2.5} /><Path d="M48.5 47 L51.5 47" stroke={O} strokeWidth={2.5} /></G>}
       <Path d="M50 49 Q54 55 49 56" stroke={skinD} strokeWidth={2.5} {...line} />
-      {!angry && <G><Circle cx={35} cy={56} r={4.5} fill="#f29a8a" opacity={0.45} /><Circle cx={65} cy={56} r={4.5} fill="#f29a8a" opacity={0.45} /></G>}
+      {look.blush && <G><Circle cx={35} cy={56} r={4.5} fill="#f29a8a" opacity={look.blush} /><Circle cx={65} cy={56} r={4.5} fill="#f29a8a" opacity={look.blush} /></G>}
       {p.freckles && <G>{[[34, 54], [37, 57], [40, 54], [60, 54], [63, 57], [66, 54]].map(([x, y]) => <Circle key={x} cx={x} cy={y} r={1.1} fill="#b06a3c" />)}</G>}
       {p.old && <Path d="M33 52 Q35 54 37 53 M63 53 Q65 54 67 52" stroke={skinD} strokeWidth={1.8} {...line} />}
       {p.mustache && <Path d="M38 60 Q44 54 50 57 Q56 54 62 60 Q56 62 50 59 Q44 62 38 60 Z" fill={p.hair} {...out} strokeWidth={1.8} />}
-      {angry
-        ? <Path d="M42 66 Q50 60 58 66" stroke={O} strokeWidth={3} {...line} />
-        : <Path d={p.mustache ? 'M44 63 Q50 67 56 63' : 'M42 60 Q50 68 58 60'} stroke={O} strokeWidth={3} {...line} />}
+      <Path d={lips} stroke={O} strokeWidth={3} {...line} {...(look.open && { fill: '#a5311f' })} />
       {p.earrings && <G><Circle cx={27} cy={59} r={3} fill="#f4b942" {...out} strokeWidth={1.5} /><Circle cx={73} cy={59} r={3} fill="#f4b942" {...out} strokeWidth={1.5} /></G>}
       {p.flower && <G><Circle cx={72} cy={24} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={64} cy={20} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={66} cy={29} r={5} fill="#f29a8a" {...out} strokeWidth={1.5} /><Circle cx={68} cy={24} r={3} fill="#f4b942" /></G>}
       {p.starfish && <Path d="M70 20 L73 27 L80 27 L74 31 L77 38 L70 34 L63 38 L66 31 L60 27 L67 27 Z" fill="#ff8a5b" {...out} strokeWidth={1.8} />}
       {hat(p)}
+      {look.sweat && <Path d="M79 40 C84 47 86 50 86 53.5 A6.5 6.5 0 0 1 73 53.5 C73 50 75 47 79 40 Z" fill="#8fd3f4" {...out} strokeWidth={2.2} />}
     </G>
   );
 }
 
-// Ritratto del cliente `id`; se `id` non è un cliente (es. 'timer' per l'ora di punta) disegna l'icona.
+// Ritratto del cliente `id`, con l'espressione `mood` (vedi MOODS); se `id` non è un cliente (es. 'timer' per l'ora di punta) disegna l'icona.
 export const Avatar = memo(function Avatar({ id, size = 48, mood, style }) {
   const p = PEOPLE[id];
   if (!p) return <Icon name={id} size={size * 0.8} style={style} />;

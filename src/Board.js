@@ -1,51 +1,66 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { View, Text, Animated, PanResponder, StyleSheet } from 'react-native';
-import { N, BOMB, DOUGH, COAL } from './data';
+import { View, Animated, Easing, PanResponder, StyleSheet } from 'react-native';
+import { N, PALA, BOMB, DOUGH, COAL } from './data';
 import { board } from './art';
 import { Icon, drawing } from './icons';
 import Sprite from './Sprite';
-import { C, F, G } from './theme';
+import { C, F } from './theme';
 import { motion } from './motion';
 import { BELL_MOVES } from './minigames';
 
 export const PAD = 3;
 
-// Gli ingredienti stanno appoggiati sul tagliere; solo i pezzi speciali hanno una tessera piena, così saltano all'occhio.
+// Pala e Bomba non sono ingredienti ma oggetti da usare: un po' più grandi, con un alone dorato, e respirano piano.
+// Le loro immagini sono larghe `SHINE` caselle, perché l'alone esce dai bordi (vedi Pieces.shine in scripts/art/lib).
+const SHINE = 1.44;
+function Tool({ name, size }) {
+  const v = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (motion.reduce) return;
+    const to = (toValue) => Animated.timing(v, { toValue, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    const loop = Animated.loop(Animated.sequence([to(1), to(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  const w = size * SHINE, at = (size - w) / 2;
+  return (
+    <Animated.View style={{ position: 'absolute', left: at, top: at, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }}>
+      <Sprite source={board[name]} w={w} />
+    </Animated.View>
+  );
+}
+
+// Tutto sta appoggiato sul tagliere, a grandezza piena: quello che un ingrediente ha di speciale lo dice un segno piccolo
+// nell'angolo, tutti con lo stesso tratto: la fiamma del Forno, il lucchetto, il "+2".
 // `mark`: 'sel' = scelta con un tocco, o in attesa di essere scambiata; 'hint' = suggerimento fermo ("riduci movimento").
 const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, mark }) {
   const g = cell * 0.02, size = cell - 2 * g;
-  // La Pala si riconosce dal tipo: quando viene usata perde `sp` ma resta a schermo finché sparisce.
-  const pala = sp === 'bomb' || t >= BOMB;
-  const fire = sp === 'row' || sp === 'col';
+  // Pala e Bomba si riconoscono dal tipo: quando vengono usate perdono `sp` ma restano a schermo finché spariscono.
+  // Un ingrediente con `sp` 'bomb' è diventato una Bomba per la Pala, e sta per scoppiare.
+  const tool = t === PALA ? 'pala' : t === BOMB || sp === 'bomb' ? 'bomb' : null;
+  // Un segno solo per pezzo: chi diventa Forno perde lucchetto e campanello. Anche l'impasto crudo non si sposta.
+  const sign = sp === 'fire' ? board.fire : lock || t === DOUGH ? board.lock : bell ? board[`plus${BELL_MOVES}`] : null;
   const tx = useMemo(() => Animated.add(Animated.multiply(tile.cv, cell), PAD + g), [tile, cell, g]);
   const ty = useMemo(() => Animated.add(Animated.multiply(tile.rv, cell), PAD + g), [tile, cell, g]);
   const rotate = useMemo(() => tile.rot.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] }), [tile]);
-  const source = pala ? board.pala : t === DOUGH ? (hp < 2 ? board.doughHalf : board.dough) : t === COAL ? board.coal : drawing(t, size);
+  const source = t === DOUGH ? (hp < 2 ? board.doughHalf : board.dough) : t === COAL ? board.coal : drawing(t, size);
   const round = { borderRadius: size * 0.24 };
   return (
     <Animated.View
       pointerEvents="none"
       style={[styles.tile, { width: size, height: size, opacity: tile.op, transform: [{ translateX: tx }, { translateY: ty }, { scale: tile.sc }, { rotate }] }]}
     >
-      {bell && <View style={[styles.fill, styles.bellRing, round]} />}
       {mark && <View style={[styles.fill, mark === 'sel' ? styles.sel : styles.hint, round]} />}
-      {/* Il Forno è la brace con le frecce, e sopra l'ingrediente un po' più piccolo. */}
-      {fire && <Sprite source={sp === 'row' ? board.fornoRow : board.fornoCol} w={size} style={styles.fill} />}
-      <Sprite source={source} w={fire ? size * 0.66 : size} />
-      {lock && <Sprite source={board.flour} w={size} style={styles.fill} />}
-      {/* Campanello: dice subito quante mosse regala. */}
-      {bell && (
-        <View style={[styles.bell, { minWidth: size * 0.62, height: size * 0.46, borderRadius: size * 0.23 }]}>
-          <Text style={[styles.bellT, { fontSize: Math.max(11, size * 0.3) }]} allowFontScaling={false}>+{BELL_MOVES}</Text>
-        </View>
-      )}
+      {tool ? <Tool name={tool} size={size} /> : <Sprite source={source} w={size} />}
+      {sign && <Sprite source={sign} w={size} style={styles.fill} />}
     </Animated.View>
   );
 });
 
+const LAST = { beam: 460, blast: 500, pop: 380 }; // quanto dura ogni effetto, in millisecondi
 function Effect({ e, cell }) {
   const v = useState(() => new Animated.Value(0))[0];
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: e.kind === 'beam' ? 460 : e.kind === 'pop' ? 380 : 850, useNativeDriver: true }).start(); }, [v, e.kind]);
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: LAST[e.kind] || 850, delay: e.delay || 0, useNativeDriver: true }).start(); }, [v, e]);
   if (e.kind === 'fly') return null; // disegnato da App, sopra tutto lo schermo
   // Vampata lungo la fila: divampa dal centro e si assottiglia. Il disegno è orizzontale, per le colonne si gira.
   if (e.kind === 'beam') {
@@ -59,6 +74,22 @@ function Effect({ e, cell }) {
         }]}
       >
         <Sprite source={board.blaze} w={w} h={h} />
+      </Animated.View>
+    );
+  }
+  // Scoppio di una Bomba: una palla di fuoco che si gonfia di colpo e svanisce (con "riduci movimento" svanisce e basta).
+  // `d` è a quante celle arriva.
+  if (e.kind === 'blast') {
+    const w = (2 * e.d + 1) * cell * 1.16;
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.effect, { left: PAD + (e.c + 0.5) * cell - w / 2, top: PAD + (e.r + 0.5) * cell - w / 2 }, {
+          opacity: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] }),
+          transform: [{ scale: motion.reduce ? 1 : v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.15, 1, 1.12] }) }],
+        }]}
+      >
+        <Sprite source={board.boom} w={w} />
       </Animated.View>
     );
   }
@@ -166,7 +197,7 @@ export default function Board({ game, width }) {
   const sel = game.selected(), next = game.queued || [], hinted = game.hinted || [];
   const mark = (t) => (t === sel || next.includes(t) ? 'sel' : hinted.includes(t) ? 'hint' : null);
   return (
-    <View style={[styles.frame, { width, height: width + EDGE_TOP + EDGE_BOTTOM }]}>
+    <Animated.View style={[styles.frame, { width, height: width + EDGE_TOP + EDGE_BOTTOM, transform: [{ translateX: game.jolt }] }]}>
     <View style={[styles.inner, { width: inner, height: inner, touchAction: 'none' }]} {...pan.panHandlers}>
       <View style={styles.wood} pointerEvents="none"><Sprite source={board.wood} w={N * cell} /></View>
       <View style={styles.rim} pointerEvents="none" />
@@ -177,7 +208,7 @@ export default function Board({ game, width }) {
       {[...game.effects].sort((a, b) => (b.kind === 'pop') - (a.kind === 'pop')).map((e) => <Effect key={e.id} e={e} cell={cell} />)}
       {game.guide && <Hand guide={game.guide} cell={cell} />}
     </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -191,10 +222,6 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   sel: { left: -2, right: -2, top: -2, bottom: -2, backgroundColor: '#ffd75e', borderWidth: 3, borderColor: '#fff', boxShadow: '0 0 9px 2px rgba(214,64,43,.85)' },
   hint: { left: -1, right: -1, top: -1, bottom: -1, backgroundColor: 'rgba(255,255,255,.55)', borderColor: C.tomato, borderWidth: 3 },
-  // Campanello: casella bordata d'oro con le mosse in regalo nell'angolo.
-  bellRing: { backgroundColor: 'rgba(255,214,94,.5)', borderWidth: 3, borderColor: C.saffron, boxShadow: '0 0 0 1.5px #8f5d0c' },
-  bell: { position: 'absolute', right: -4, top: -4, paddingHorizontal: 3, backgroundColor: C.tomato, backgroundImage: G.tomato, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', boxShadow: '0 1px 2px rgba(60,20,0,.6)' },
-  bellT: { color: '#fff', fontFamily: F.display, includeFontPadding: false },
   hand: { position: 'absolute', left: 0, top: 0 },
   effect: { position: 'absolute' },
   float: { position: 'absolute', userSelect: 'none', color: '#fff', fontFamily: F.display, fontSize: 25, textAlign: 'center', textShadowColor: '#5c1406', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 5 },

@@ -100,7 +100,7 @@ test('fai girare: si prende sul pugno, non prima e non dopo', () => {
 });
 
 test('campanello: solo su un ingrediente normale, e sopravvive al salvataggio', () => {
-  const grid = newBoard({ ...LEVELS[6], flour: 4 }, seeded(9));
+  const grid = newBoard({ ...LEVELS[6], locks: 4 }, seeded(9));
   const x = placeBell(grid, seeded(2));
   assert.ok(x && x.bell && !x.sp && !x.lock && x.t < T.length);
   assert.equal(countBells(grid), 1);

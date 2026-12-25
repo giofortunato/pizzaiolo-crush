@@ -32,7 +32,7 @@ const until = async (ok, what) => { for (let i = 0; i < 2000; i++) { if (ok()) r
 const { Game } = await import('../src/engine.js');
 const { findMoves, findMove, isMove, plainCell, keyOf } = await import('../src/rules.js');
 const { emptyProgress, sanitize, dailyLevel, patience } = await import('../src/progress.js');
-const { N, COAL, LEVELS, LOGS } = await import('../src/data.js');
+const { N, COAL, PALA, BOMB, LEVELS, LOGS, PRAISE, BORED, SHOUTS } = await import('../src/data.js');
 const { motion } = await import('../src/motion.js');
 
 function start(progress = {}, open = (g) => g.startLevel(0)) {
@@ -207,8 +207,8 @@ test('gran finale: le mosse avanzate diventano punti uno alla volta, senza cambi
   assert.equal(g.modal.type, 'win');
   assert.equal(g.score, 1050);
   assert.deepEqual([g.modal.left, g.modal.gifts, g.modal.used, g.modal.bonus], [7, 2, g.startMoves + 2 - 9, 350]);
-  assert.deepEqual(g.progress.stats, stats, 'i Forni dello spettacolo non contano nelle statistiche');
-  assert.ok(log.includes('fire') && log.at(-1) === 'win');
+  assert.deepEqual(g.progress.stats, stats, 'Forni e Bombe dello spettacolo non contano nelle statistiche');
+  assert.ok(log.includes('boom') && log.at(-1) === 'win');
   assert.ok(g.grid.flat().every(Boolean), 'scacchiera piena');
   assert.match(g.shareText(), /Ordine 2: Funghi e olive servita in 12 mosse ⭐⭐ \(1050 punti\)\nhttps:/);
 });
@@ -350,11 +350,98 @@ test('il cliente commenta una volta a metà ordine e una quando restano poche mo
 
 test('una spiegazione resta visibile: le frasi normali non la coprono, gli avvisi sì', () => {
   const { g } = start();
-  g.say('Un Forno!', null, false, 5000);
+  g.say('Un Forno!', { hold: 5000 });
   g.say('Bravo!');
   assert.equal(g.talk.text, 'Un Forno!');
-  g.say('Attento al carbone!', null, true);
+  g.say('Attento al carbone!', { hot: true });
   assert.equal(g.talk.text, 'Attento al carbone!');
+});
+
+test('colpo grosso: il cliente esulta, la prima volta con la sua frase', () => {
+  const { g } = start();
+  g.say('Un Forno!', { hold: 5000 });
+  g.cheer();
+  assert.deepEqual([g.talk.text, g.mood()], ['Un Forno!', 'happy'], 'intanto fa la faccia, la frase resta per dopo');
+  g.talk = null;
+  g.cheer();
+  assert.deepEqual([g.talk.text, g.talk.loud, g.mood()], [LEVELS[0].wow, true, 'happy']);
+  g.say('Pomodoro: perfetto così!');
+  assert.equal(g.talk.text, LEVELS[0].wow, 'una frase qualunque non copre l’esclamazione');
+  g.talk = null;
+  g.cheer();
+  assert.ok(PRAISE.includes(g.talk.text));
+});
+
+test('dopo tre mosse che non gli servono il cliente si spazientisce, ma lo dice una volta sola', async () => {
+  const { g } = start();
+  const turn = async (...a) => { let ok = false; g.settle(...a).then(() => { ok = true; }); await until(() => ok, 'fine mossa'); };
+  await turn(); await turn();
+  assert.deepEqual([g.dull, g.mood()], [2, null]);
+  await turn(false);
+  assert.equal(g.dull, 2, 'gli attrezzi non contano');
+  g.helped = true;
+  await turn();
+  assert.equal(g.dull, 0, 'una mossa utile lo calma');
+  g.dull = 3; g.talk = null;
+  g.chat();
+  assert.ok(BORED.includes(g.talk.text));
+  g.talk = null; g.look = null;
+  g.chat();
+  assert.deepEqual([g.talk, g.mood()], [null, 'bored'], 'la seconda volta fa solo la faccia');
+});
+
+test('faccia del cliente: preoccupata quando restano poche mosse, ma una reazione viene prima', () => {
+  const { g } = start();
+  assert.equal(g.mood(), null);
+  g.moves = 3;
+  assert.equal(g.mood(), 'worried');
+  g.react('happy');
+  assert.equal(g.mood(), 'happy');
+});
+
+test('quattro a quadrato: nasce una Bomba, si conta e la prima volta si spiega', async () => {
+  const { g } = start();
+  const rows = flat();
+  // tre angoli del quadrato in alto a sinistra; il quarto arriva dalla casella accanto
+  rows[0].splice(0, 3, 3, 4, 3); rows[1].splice(0, 3, 3, 3, 0);
+  lay(g, rows);
+  assert.ok(isMove(g.grid, 0, 1, 0, 2));
+  swipe(g, [[0, 1], [0, 2]]);
+  await until(() => g.made.bomb, 'Bomba');
+  assert.deepEqual([g.made.bomb, g.progress.stats.bomb], [1, 1]);
+  assert.match(g.talk.text, /^Una Bomba!/);
+  assert.ok(g.grid.flat().some((x) => x && x.t === BOMB && x.sp === 'bomb'));
+  await until(() => !g.busy, 'fine mossa');
+});
+
+test('la Bomba scambiata con un vicino scoppia tutto attorno, e il cliente esulta', async () => {
+  const { g } = start();
+  lay(g, flat());
+  Object.assign(g.grid[4][3], { t: BOMB, sp: 'bomb' });
+  log.length = 0;
+  swipe(g, [[4, 3], [4, 4]]);
+  await until(() => g.effects.some((e) => e.kind === 'blast'), 'scoppio');
+  assert.deepEqual(g.effects.filter((e) => e.kind === 'blast').map((e) => [e.r, e.c, e.d]), [[4, 4, 2]]);
+  assert.ok(g.effects.some((e) => e.kind === 'float' && e.text === '+420'), 'ventuno pezzi a venti punti l’uno');
+  assert.ok(log.includes('boom'));
+  assert.equal(g.talk.text, LEVELS[0].wow);
+  await until(() => !g.busy, 'fine mossa');
+  assert.ok(g.grid.every((row) => row.every((x) => x)), 'la scacchiera torna piena');
+});
+
+test('Pala e Bomba: l’ingrediente che serve di più diventa tutto Bombe, si vede, e poi scoppia', async () => {
+  const { g } = start();
+  lay(g, flat());
+  g.got = { 0: 12, 1: 3, 2: 6 }; // manca solo la mozzarella
+  Object.assign(g.grid[4][3], { t: PALA, sp: 'pala' });
+  Object.assign(g.grid[4][4], { t: BOMB, sp: 'bomb' });
+  const many = g.grid.flat().filter((x) => x.t === 1).length;
+  swipe(g, [[4, 3], [4, 4]]);
+  await until(() => g.talk && g.talk.text === SHOUTS.party, 'esclamazione');
+  assert.equal(g.grid.flat().filter((x) => x && x.t === 1 && x.sp === 'bomb').length, many);
+  await until(() => g.effects.some((e) => e.kind === 'blast'), 'scoppi');
+  assert.equal(g.effects.filter((e) => e.kind === 'blast').length, many + 1, 'scoppia anche la Bomba usata');
+  await until(() => !g.busy, 'fine mossa');
 });
 
 test('"riduci movimento": il suggerimento resta segnato e sparisce al primo tocco', () => {

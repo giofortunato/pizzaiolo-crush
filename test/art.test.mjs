@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import * as web from '../src/art.web.js';
+import { BELL_MOVES } from '../src/minigames.js';
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
 
@@ -18,5 +19,6 @@ test('immagini per il browser: le stesse dell’app, senza avanzi (se fallisce: 
   }
   assert.equal(Object.values(groups).flatMap(Object.keys).length, app.length, 'nomi in più nell\'elenco per il browser');
   assert.deepEqual(used, files.map((f) => f.length), 'nei file c\'è altro oltre alle immagini');
+  assert.ok(web.board[`plus${BELL_MOVES}`], `manca il disegno "+${BELL_MOVES}"`);
   assert.deepEqual(readdirSync(at('public/art')).map((f) => `/art/${f}`).sort(), [...packs].sort(), 'file vecchi in public/art');
 });

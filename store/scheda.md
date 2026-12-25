@@ -35,17 +35,21 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 >
 > COME SI GIOCA
 > • Allinea 3 ingredienti uguali per metterli sulla pizza.
-> • 4 in fila accendono il Forno, che brucia una riga o una colonna.
+> • 4 in fila accendono il Forno, che brucia riga e colonna.
+> • 4 a quadrato preparano la Bomba, che fa scoppiare tutto quello che ha attorno.
 > • 5 in fila, o a L e a T, preparano la Pala, che prende tutti gli ingredienti di un tipo.
-> • Scambia due speciali tra loro per un effetto doppio.
+> • Scambia due speciali tra loro per un effetto ancora più grande.
+>
+> CLIENTI CHE SI FANNO SENTIRE
+> Trenta personaggi con le loro facce e le loro battute: esultano per un colpo grosso, si preoccupano quando le mosse stanno per finire e, se li fai aspettare, si spazientiscono.
 >
 > 30 ORDINI, E POI SI RICOMINCIA PIÙ DIFFICILE
-> Farina che blocca gli ingredienti, impasto da cuocere, carbone che si allarga se non lo togli: ogni ordine ha la sua sfida. Fino a 3 stelle per pizza, e un nuovo giro più difficile quando li hai serviti tutti.
+> Ingredienti sotto chiave, impasto da cuocere, carbone che si allarga se non lo togli: ogni ordine ha la sua sfida. Fino a 3 stelle per pizza, e un nuovo giro più difficile quando li hai serviti tutti.
 >
 > OGNI GIORNO
 > • Pizza del giorno: uguale per tutti, vale gettoni e allunga la serie.
 > • Ora di punta: 60 secondi per fare più punti che puoi.
-> • 13 traguardi da raggiungere e un ricettario da completare.
+> • 14 traguardi da raggiungere e un ricettario da completare.
 >
 > GETTONI E ATTREZZI
 > Le stelle nuove valgono gettoni. Spendili per il Coltello, la Forchetta o un po' di legna per avere 5 mosse in più.
@@ -85,8 +89,9 @@ Sono già nel gioco, in fondo alla schermata Ordini, e nel README. Le tracce Pix
 ## Immagini
 
 Gli screenshot sono in `store/screenshot/`, cinque per misura e già numerati nell'ordine in cui caricarli (titolo, gioco, ordini, cliente, pizza servita):
-- iPhone 6,9": 1320×2868
-- iPad 13": 2064×2752
+- iPhone 6,3", obbligatoria su App Store Connect ("display medio"), file `iphone63-*`: 1206×2622
+- iPhone 6,9", facoltativa ("display grande"), file `iphone-*`: 1320×2868
+- iPad 13", obbligatoria: 2064×2752
 - Android: 1080×1920
 
 L'icona dell'app è `assets/icon.png`, 1024×1024. L'immagine in evidenza per Google Play (1024×500) è `store/grafica-play-1024x500.png`.

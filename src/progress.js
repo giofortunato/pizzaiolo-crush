@@ -3,7 +3,7 @@
 //   stars[i], best[i]: stelle e punteggio migliori dell'ordine i
 //   coins: gettoni per gli attrezzi (vedi "gettoni" più sotto)
 //   stats: pizze servite, partite iniziate, combo più lunga, impasti cotti, carboni spenti,
-//          Forni e Pale creati, serie più lunga della pizza del giorno
+//          Forni, Bombe e Pale creati, serie più lunga della pizza del giorno
 //   trophies: traguardi raggiunti (id -> true), vedi TROPHIES
 //   rush: record dell'Ora di punta
 //   mini: record dei mini giochi bonus
@@ -26,7 +26,7 @@ export const STREAK_COINS = 3;
 export const RECORD_COINS = 1;
 // Mini giochi bonus: un gettone per stella.
 
-const STATS = ['served', 'games', 'combo', 'dough', 'coal', 'fire', 'pala', 'streak'];
+const STATS = ['served', 'games', 'combo', 'dough', 'coal', 'fire', 'bomb', 'pala', 'streak'];
 const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
 export const emptyProgress = () => ({
@@ -150,7 +150,7 @@ function cleanCurrent(cur) {
     extra: isCount(cur.extra) ? cur.extra : 0,
     got: cleanMap(cur.got, isCount),
     nonnoCount: isCount(cur.nonnoCount) ? cur.nonnoCount : 0,
-    made: { fire: isCount(cur.made && cur.made.fire) ? cur.made.fire : 0, pala: isCount(cur.made && cur.made.pala) ? cur.made.pala : 0 },
+    made: Object.fromEntries(['fire', 'bomb', 'pala'].map((k) => [k, isCount(cur.made && cur.made[k]) ? cur.made[k] : 0])),
     burn: isCount(cur.burn) ? cur.burn : 0,
     // campanelli già comparsi e mosse dall'ultimo: senza, ricaricando ne arriverebbero più del massimo
     bells: isCount(cur.bells) ? cur.bells : 0,
@@ -237,6 +237,7 @@ export const TROPHIES = [
   { id: 'dough30', icon: 'dough', name: 'Forno caldo', desc: 'Cuoci 30 panetti di impasto', goal: 30, coins: 3, value: (p) => p.stats.dough },
   { id: 'coal30', icon: 'coal', name: 'Spazzacamino', desc: 'Togli 30 pezzi di carbone', goal: 30, coins: 3, value: (p) => p.stats.coal },
   { id: 'fire50', icon: 'fire', name: 'Fuochista', desc: 'Accendi 50 Forni', goal: 50, coins: 3, value: (p) => p.stats.fire },
+  { id: 'bomb50', icon: 'bomb', name: 'Capodanno a Napoli', desc: 'Prepara 50 Bombe', goal: 50, coins: 3, value: (p) => p.stats.bomb },
   { id: 'pala20', icon: 'pala', name: 'Pala d\'oro', desc: 'Prepara 20 Pale', goal: 20, coins: 3, value: (p) => p.stats.pala },
   { id: 'streak7', icon: 'calendar', name: 'Tutti i giorni', desc: 'Servi la pizza del giorno 7 giorni di fila', goal: 7, coins: 3, value: (p) => p.stats.streak },
   { id: 'rush', icon: 'timer', name: 'Sala piena', desc: 'Fai 2000 punti nell\'Ora di punta', goal: 2000, coins: 3, value: (p) => p.rush },

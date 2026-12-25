@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { N, BOMB, DOUGH, COAL, LEVELS, T, levelFor } from '../src/data.js';
+import { N, PALA, BOMB, DOUGH, COAL, LEVELS, T, levelFor } from '../src/data.js';
 import {
   keyOf, findMatches, findMove, findMoves, planSpecials, clearStep, collapse,
   newBoard, reshuffle, starsFor, validGrid, commonType, canMove, comboClear, swapCells,
-  spreadCoal, goalsOf, goalsDone, countMade, isMove, moveValue, usefulMove,
+  spreadCoal, goalsOf, goalsDone, countMade, isMove, moveValue, usefulMove, plainCell, around, BLAST,
 } from '../src/rules.js';
 
-// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala,
-// lettere minuscole a-e = ingredienti 0-4 infarinati, '.' = riempitivo che non fa mai fila.
+// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala, B = Bomba,
+// lettere minuscole a-e = ingredienti 0-4 bloccati, '.' = riempitivo che non fa mai fila.
 function board(rows) {
   let filler = 0;
   return rows.map((row, r) => [...row.padEnd(N, '.')].map((ch, c) => {
     if (ch === 'D') return { t: DOUGH, sp: null, hp: 2, lock: false };
     if (ch === 'K') return { t: COAL, sp: null, hp: 1, lock: false };
-    if (ch === 'P') return { t: BOMB, sp: 'bomb', hp: 0, lock: false };
+    if (ch === 'P') return { t: PALA, sp: 'pala', hp: 0, lock: false };
+    if (ch === 'B') return { t: BOMB, sp: 'bomb', hp: 0, lock: false };
     if (ch >= 'a' && ch <= 'e') return { t: ch.charCodeAt(0) - 97, sp: null, hp: 0, lock: true };
     if (ch === '.') return { t: 10 + ((r * 2 + c + Math.floor(c / 2) + filler) % 5), sp: null, hp: 0, lock: false };
     return { t: +ch, sp: null, hp: 0, lock: false };
@@ -39,11 +40,11 @@ test('findMatches: file orizzontali e verticali', () => {
   assert.equal(m[1].cells.length, 4);
 });
 
-test('findMatches: impasto e Pala non fanno fila', () => {
-  assert.equal(findMatches(board(rows({ 0: 'DDD', 1: 'PPP' }))).length, 0);
+test('findMatches: impasto, Pala e Bomba non fanno fila', () => {
+  assert.equal(findMatches(board(rows({ 0: 'DDD', 1: 'PPP', 2: 'BBB', 3: 'BBB' }))).length, 0);
 });
 
-test('findMatches: gli ingredienti infarinati contano', () => {
+test('findMatches: gli ingredienti bloccati contano', () => {
   assert.equal(findMatches(board(rows({ 0: '0a0' }))).length, 1);
 });
 
@@ -53,7 +54,7 @@ test('findMove: trova lo scambio che chiude una fila', () => {
 });
 
 test('findMove: non propone di spostare tessere bloccate', () => {
-  assert.equal(findMove(board(rows({ 0: '00.a' }))), null); // l'unico 0 utile è infarinato
+  assert.equal(findMove(board(rows({ 0: '00.a' }))), null); // l'unico 0 utile è bloccato
   assert.equal(findMove(board(rows({ 0: '00D0' }))), null); // in mezzo c'è l'impasto
 });
 
@@ -64,14 +65,38 @@ test('findMove: la Pala si scambia con qualsiasi vicino spostabile', () => {
   assert.equal(findMove(stuck), null);
 });
 
+test('findMatches: quattro uguali a quadrato', () => {
+  const m = findMatches(board(rows({ 2: '.00', 3: '.00' })));
+  assert.deepEqual(m, [{ sq: true, t: 0, cells: [[2, 1], [2, 2], [3, 1], [3, 2]] }]);
+  assert.equal(findMatches(board(rows({ 2: '.00', 3: '.0.' }))).length, 0);
+  assert.equal(findMatches(board(rows({ 2: '.0a', 3: '.00' }))).length, 1, 'conta anche col lucchetto');
+});
+
+test('isMove: vale anche lo scambio che chiude un quadrato', () => {
+  const g = board(rows({ 0: '00', 1: '0.0' }));
+  assert.equal(isMove(g, 1, 1, 1, 2), true);
+  swapCells(g, 1, 1, 1, 2);
+  assert.deepEqual([...planSpecials(findMatches(g), (r, c) => r === 1 && c === 1)], [[keyOf(1, 1), 'bomb']], 'nasce dove hai scambiato');
+});
+
+test('planSpecials: quadrato Bomba, ma non dove è già nata una più forte', () => {
+  const plan = (o) => [...planSpecials(findMatches(board(rows(o)))).values()];
+  assert.deepEqual(plan({ 0: '00', 1: '00' }), ['bomb']);
+  assert.deepEqual(plan({ 0: '000', 1: '00' }), ['bomb'], 'fila da 3 col quadrato');
+  assert.deepEqual(plan({ 0: '0000', 1: '.00' }), ['fire'], 'fila da 4 col quadrato sotto al centro');
+  assert.deepEqual(plan({ 0: '0000', 1: '00' }), ['fire', 'bomb'], 'quadrato di lato: una per uno');
+  assert.deepEqual(plan({ 0: '000', 1: '00', 2: '0' }), ['pala'], 'a L, con un quadrato nell’angolo');
+  assert.deepEqual(plan({ 0: '00', 1: '00', 5: '1111' }), ['fire', 'bomb'], 'lontani: una per uno');
+});
+
 test('planSpecials: 3 niente, 4 Forno, 5 Pala, incrocio Pala', () => {
   const plan = (o, sw) => planSpecials(findMatches(board(rows(o))), sw);
   assert.equal(plan({ 0: '000' }).size, 0);
-  assert.deepEqual([...plan({ 0: '0000' }).values()], ['row']);
-  assert.deepEqual([...plan({ 0: '1', 1: '1', 2: '1', 3: '1' }).values()], ['col']);
-  assert.deepEqual([...plan({ 0: '00000' }).values()], ['bomb']);
+  assert.deepEqual([...plan({ 0: '0000' }).values()], ['fire']);
+  assert.deepEqual([...plan({ 0: '1', 1: '1', 2: '1', 3: '1' }).values()], ['fire']);
+  assert.deepEqual([...plan({ 0: '00000' }).values()], ['pala']);
   const cross = plan({ 0: '000', 1: '0', 2: '0' });
-  assert.deepEqual([...cross], [[keyOf(0, 0), 'bomb']]);
+  assert.deepEqual([...cross], [[keyOf(0, 0), 'pala']]);
 });
 
 test('planSpecials: la speciale nasce dove hai scambiato', () => {
@@ -81,7 +106,7 @@ test('planSpecials: la speciale nasce dove hai scambiato', () => {
 
 test('findMove: due Forni vicini si possono scambiare anche senza fila', () => {
   const g = board(EMPTY);
-  g[4][3].sp = 'row'; g[4][4].sp = 'col';
+  g[4][3].sp = 'fire'; g[4][4].sp = 'fire';
   assert.deepEqual(findMove(g), [[4, 3], [4, 4]]);
   g[4][4].lock = true;
   assert.equal(findMove(g), null);
@@ -91,24 +116,24 @@ test('findMove: due Forni vicini si possono scambiare anche senza fila', () => {
 function combo(g, r1, c1, r2, c2) {
   const a = g[r1][c1], b = g[r2][c2];
   swapCells(g, r1, c1, r2, c2);
-  return comboClear(g, a, b, () => 0.1);
+  return comboClear(g, a, b);
 }
 
 test('comboClear: scambio normale = null', () => {
   const g = board(EMPTY);
   assert.equal(combo(g, 0, 0, 0, 1), null);
-  g[0][0].sp = 'row';
+  g[0][0].sp = 'fire';
   assert.equal(combo(g, 0, 0, 0, 1), null); // un Forno solo non basta
 });
 
-test('comboClear: Forno + Forno fa la croce', () => {
+test('comboClear: Forno + Forno scattano insieme, una riga e due colonne', () => {
   const g = board(EMPTY);
-  g[4][3].sp = 'row'; g[4][4].sp = 'row';
+  g[4][3].sp = 'fire'; g[4][4].sp = 'fire';
   const res = combo(g, 4, 3, 4, 4);
-  assert.equal(res.kind, 'cross');
+  assert.equal(res.kind, 'double');
   const out = clearStep(g, new Set(res.keys));
-  assert.equal(out.beams.length, 2);
-  assert.equal(out.removed.length, N + N - 1);
+  assert.deepEqual(out.beams.map((b) => (b.h ? 'riga ' : 'colonna ') + b.i).sort(), ['colonna 3', 'colonna 4', 'riga 4']);
+  assert.equal(out.removed.length, N + 2 * (N - 1));
 });
 
 test('comboClear: Pala + ingrediente prende tutti quelli uguali', () => {
@@ -123,14 +148,75 @@ test('comboClear: Pala + ingrediente prende tutti quelli uguali', () => {
 
 test('comboClear: Pala + Forno trasforma tutti in Forni', () => {
   const g = board(rows({ 0: 'P0', 3: '..0', 6: '.....0' }));
-  g[0][1].sp = 'row';
+  g[0][1].sp = 'fire';
   const res = combo(g, 0, 0, 0, 1);
   assert.equal(res.kind, 'fire');
-  assert.equal(g[3][2].sp, 'row');
-  assert.equal(g[6][5].sp, 'row');
+  assert.equal(g[3][2].sp, 'fire');
+  assert.equal(g[6][5].sp, 'fire');
   const out = clearStep(g, new Set(res.keys));
-  assert.equal(out.beams.length, 3);
-  assert.equal(out.removed.length, 3 * N);
+  assert.equal(out.beams.length, 6);
+  assert.equal(out.removed.length, N * N - 5 * 5); // restano gli incroci di 5 righe e 5 colonne
+});
+
+test('Bomba: scoppia dove è arrivata, tutto attorno', () => {
+  assert.equal(around(4, 4).length, 21);
+  assert.equal(around(0, 0).length, 8);
+  const g = board(rows({ 4: '...B' }));
+  assert.equal(isMove(g, 4, 3, 4, 4), true, 'si scambia con tutto');
+  assert.equal(findMoves(g).length, 4);
+  const res = combo(g, 4, 3, 4, 4);
+  assert.deepEqual(res, { kind: 'bomb', keys: [keyOf(4, 4)] });
+  const out = clearStep(g, new Set(res.keys));
+  assert.deepEqual(out.blasts, [{ r: 4, c: 4, d: BLAST }]);
+  assert.equal(out.removed.length, 21);
+  assert.equal(g[2][2] !== null, true, 'l’angolo resta');
+  assert.equal(g[2][4], null);
+});
+
+test('Bomba: colpisce impasto e carbone, e fa scattare le altre speciali', () => {
+  const g = board(rows({ 4: '...BD', 5: '...K', 6: '...B' }));
+  g[2][3].sp = 'fire';
+  const out = clearStep(g, new Set([keyOf(4, 3)]));
+  assert.equal(g[4][4].hp, 1);
+  assert.equal(g[5][3], null);
+  assert.equal(out.blasts.length, 2);
+  assert.deepEqual(out.beams, [{ h: true, i: 2 }, { h: false, i: 3 }]);
+});
+
+test('comboClear: due Bombe fanno uno scoppio solo, più grande', () => {
+  const g = board(rows({ 4: '...BB' }));
+  const res = combo(g, 4, 3, 4, 4);
+  assert.equal(res.kind, 'boom');
+  const out = clearStep(g, new Set(res.keys));
+  assert.deepEqual(out.blasts, [{ r: 4, c: 4, d: BLAST + 1 }]);
+  assert.equal(out.removed.length, around(4, 4, BLAST + 1).length);
+});
+
+test('comboClear: Bomba + Forno, tre righe e tre colonne', () => {
+  for (const [from, to] of [[3, 4], [4, 3]]) {
+    const g = board(rows({ 4: '...B' }));
+    g[4][4].sp = 'fire';
+    const res = combo(g, 4, from, 4, to), out = clearStep(g, new Set(res.keys));
+    assert.equal(res.kind, 'cross');
+    assert.deepEqual(out.beams.filter((b) => !b.h).map((b) => b.i).sort(), [to - 1, to, to + 1]);
+    assert.equal(out.removed.length, N * N - 5 * 5);
+    assert.equal(out.blasts.length, 0);
+  }
+  const edge = board(rows({ 0: 'B0' }));
+  edge[0][1].sp = 'fire';
+  assert.equal(clearStep(edge, new Set(combo(edge, 0, 1, 0, 0).keys)).beams.length, 4, 'nell’angolo solo due e due');
+});
+
+test('comboClear: Pala + Bomba, gli ingredienti che servono di più scoppiano tutti', () => {
+  const g = board(rows({ 0: 'PB', 3: '..0', 6: '.....0' }));
+  const a = g[0][0], b = g[0][1];
+  swapCells(g, 0, 0, 0, 1);
+  const res = comboClear(g, a, b, (t) => t === 0);
+  assert.equal(res.kind, 'party');
+  assert.deepEqual(res.keys.sort((x, y) => x - y), [keyOf(0, 0), keyOf(0, 1), keyOf(3, 2), keyOf(6, 5)]);
+  const out = clearStep(g, new Set(res.keys));
+  assert.deepEqual(out.blasts.map((x) => [x.r, x.c]).sort(), [[0, 0], [3, 2], [6, 5]], 'scoppia anche la Bomba usata');
+  assert.equal(out.removed.filter(({ x }) => x.t === 0).length, 2, 'contano come ingredienti raccolti');
 });
 
 test('comboClear: Pala + Pala svuota tutto, l’impasto prende un colpo', () => {
@@ -151,23 +237,23 @@ test('clearStep: toglie la fila e basta', () => {
   assert.ok(g[0][3]);
 });
 
-test('clearStep: il Forno brucia tutta la riga, anche a catena', () => {
+test('clearStep: il Forno brucia la sua riga e la sua colonna, anche a catena', () => {
   const g = board(rows({ 2: '000' }));
-  g[2][1].sp = 'row';
-  g[2][6].sp = 'col';
+  g[2][1].sp = 'fire';
+  g[2][6].sp = 'fire';
   const res = clearStep(g, new Set([keyOf(2, 0), keyOf(2, 1), keyOf(2, 2)]));
-  assert.equal(res.beams.length, 2);
-  assert.equal(res.removed.length, N + N - 1);
+  assert.equal(res.beams.length, 3); // la riga è la stessa: una vampata sola
+  assert.equal(res.removed.length, N + 2 * (N - 1));
   assert.ok(g[2].every((x) => x === null));
-  assert.ok(g.every((row) => row[6] === null));
+  assert.ok(g.every((row) => row[1] === null && row[6] === null));
 });
 
-test('clearStep: la cella che diventa speciale resta, e perde la farina', () => {
+test('clearStep: la cella che diventa speciale resta, e perde il lucchetto', () => {
   const g = board(rows({ 0: '0a00' }));
-  const create = new Map([[1, 'row']]);
+  const create = new Map([[1, 'fire']]);
   const res = clearStep(g, new Set([0, 1, 2, 3]), create);
   assert.equal(res.removed.length, 3);
-  assert.equal(g[0][1].sp, 'row');
+  assert.equal(g[0][1].sp, 'fire');
   assert.equal(g[0][1].lock, false);
   assert.equal(res.created.length, 1);
 });
@@ -196,7 +282,7 @@ test('clearStep: l’impasto accanto a una fila si cuoce in due colpi', () => {
 
 test('clearStep: il raggio colpisce l’impasto sulla riga ma non quello accanto', () => {
   const g = board(rows({ 2: '000..D', 3: '.....D' }));
-  g[2][1].sp = 'row';
+  g[2][1].sp = 'fire';
   clearStep(g, new Set([keyOf(2, 0), keyOf(2, 1), keyOf(2, 2)]));
   assert.equal(g[2][5].hp, 1);
   assert.equal(g[3][5].hp, 2);
@@ -225,7 +311,7 @@ test('newBoard: niente file pronte, almeno una mossa, ostacoli giusti', () => {
       const flat = g.flat();
       assert.equal(flat.filter((x) => x.t === DOUGH).length, lvl.dough || 0);
       assert.equal(flat.filter((x) => x.t === COAL).length, lvl.coal || 0);
-      assert.equal(flat.filter((x) => x.lock).length, lvl.flour || 0);
+      assert.equal(flat.filter((x) => x.lock).length, lvl.locks || 0);
       assert.ok(flat.every((x) => x.t === DOUGH || x.t === COAL || lvl.types.includes(x.t)));
       assert.ok(g.slice(0, 3).flat().every((x) => x.t !== DOUGH));
     }
@@ -237,7 +323,7 @@ test('reshuffle: lascia stare impasto e speciali, e trova una mossa', () => {
   const r = rng(5), types = [0, 1, 2, 3, 4];
   assert.equal(reshuffle(g, () => types[Math.floor(r() * 5)]), true);
   assert.equal(g[0][0].t, DOUGH);
-  assert.equal(g[1][1].sp, 'bomb');
+  assert.equal(g[1][1].sp, 'pala');
   assert.equal(findMatches(g).length, 0);
   assert.ok(findMove(g));
 });
@@ -251,7 +337,7 @@ test('starsFor: soglie delle stelle', () => {
 });
 
 test('validGrid: rifiuta salvataggi rotti', () => {
-  const ok = board(rows({ 0: 'DP0a' }));
+  const ok = board(rows({ 0: 'DP0aB' }));
   assert.equal(validGrid(ok), true);
   assert.equal(validGrid(null), false);
   assert.equal(validGrid(ok.slice(1)), false);
@@ -259,13 +345,33 @@ test('validGrid: rifiuta salvataggi rotti', () => {
   assert.equal(validGrid(hole), false);
   const bad = board(EMPTY); bad[0][0].t = 55;
   assert.equal(validGrid(bad), false);
-  const fake = board(EMPTY); fake[0][0].sp = 'bomb';
-  assert.equal(validGrid(fake), false);
+  for (const sp of ['pala', 'bomb', 'boh']) {
+    const fake = board(EMPTY); fake[0][0].sp = sp;
+    assert.equal(validGrid(fake), false, sp);
+  }
+});
+
+test('vecchi salvataggi: la Pala, che si chiamava "bomb", resta una Pala', () => {
+  const old = board(rows({ 0: 'P0' }));
+  old[0][0].sp = 'bomb';
+  assert.equal(validGrid(old), true);
+  const g = old.map((row) => row.map(plainCell));
+  assert.equal(g[0][0].sp, 'pala');
+  assert.equal(combo(g, 0, 0, 0, 1).kind, 'type');
+});
+
+test('vecchi salvataggi: i Forni di riga e di colonna si riaprono come Forni', () => {
+  const old = board(rows({ 0: '0.1' }));
+  old[0][0].sp = 'row'; old[0][2].sp = 'col';
+  assert.equal(validGrid(old), true);
+  const g = old.map((row) => row.map(plainCell));
+  assert.deepEqual([g[0][0].sp, g[0][1].sp, g[0][2].sp], ['fire', null, 'fire']);
+  assert.equal(clearStep(g, new Set([keyOf(0, 0)])).removed.length, N + 2 * (N - 1));
 });
 
 test('canMove', () => {
-  const g = board(rows({ 0: 'Da0P' }));
-  assert.deepEqual(g[0].slice(0, 4).map(canMove), [false, false, true, true]);
+  const g = board(rows({ 0: 'Da0PB' }));
+  assert.deepEqual(g[0].slice(0, 5).map(canMove), [false, false, true, true, true]);
 });
 
 test('livelli: ingredienti richiesti presenti sulla scacchiera, dati completi', () => {
@@ -273,7 +379,7 @@ test('livelli: ingredienti richiesti presenti sulla scacchiera, dati completi', 
     for (const k in l.need) assert.ok(l.types.includes(+k), `${l.pizza}: manca ${k}`);
     for (const t of l.types) assert.ok(T[t], `${l.pizza}: tipo ${t} sconosciuto`);
     assert.equal(new Set(l.types).size, l.types.length);
-    for (const f of ['pizza', 'face', 'who', 'hi', 'win', 'lose']) assert.ok(l[f]);
+    for (const f of ['pizza', 'face', 'who', 'hi', 'half', 'low', 'wow', 'win', 'lose']) assert.ok(l[f], `${l.pizza}: manca ${f}`);
   });
 });
 
@@ -282,7 +388,7 @@ test('levelFor: dal secondo giro crescono richieste, mosse e ostacoli', () => {
   assert.equal(a, LEVELS[0]);
   assert.equal(b.need[0], 15);
   assert.equal(b.moves, a.moves + 2);
-  assert.equal(b.flour, 1);
+  assert.equal(b.locks, 1);
   assert.equal(b.dough, 1);
 });
 
@@ -296,10 +402,10 @@ test('carbone: non si sposta, non fa fila, una fila accanto lo toglie', () => {
   assert.equal(findMatches(board(rows({ 0: 'KKK' }))).length, 0);
 });
 
-test('spreadCoal: brucia un ingrediente normale lì accanto, non speciali né infarinati', () => {
+test('spreadCoal: brucia un ingrediente normale lì accanto, non speciali né bloccati', () => {
   const g = board(rows({ 0: 'Ka', 1: '2' }));
-  g[1][0].sp = 'row';
-  assert.equal(spreadCoal(g, rng(1)), null); // vicini: infarinato e Forno
+  g[1][0].sp = 'fire';
+  assert.equal(spreadCoal(g, rng(1)), null); // vicini: bloccato e Forno
   g[1][0].sp = null;
   const x = spreadCoal(g, rng(1));
   assert.equal(x, g[1][0]);
@@ -307,13 +413,13 @@ test('spreadCoal: brucia un ingrediente normale lì accanto, non speciali né in
   assert.ok(validGrid(g));
 });
 
-test('goalsOf: ingredienti, impasto da cuocere, Forni e Pale', () => {
-  const lvl = { need: { 0: 3 }, dough: 2, cook: true, make: { fire: 2, pala: 1 } };
+test('goalsOf: ingredienti, impasto da cuocere, Forni, Bombe e Pale', () => {
+  const lvl = { need: { 0: 3 }, dough: 2, cook: true, make: { fire: 2, bomb: 1, pala: 1 } };
   const g = board(rows({ 5: 'D', 6: 'D' }));
   let goals = goalsOf(lvl, { 0: 3 }, {}, g);
-  assert.deepEqual(goals.map((x) => [x.id, x.left]), [['i0', 0], ['cook', 2], ['fire', 2], ['pala', 1]]);
-  const made = countMade({}, [{ sp: 'row' }, { sp: 'col' }, { sp: 'bomb' }]);
-  assert.deepEqual(made, { fire: 2, pala: 1 });
+  assert.deepEqual(goals.map((x) => [x.id, x.left]), [['i0', 0], ['cook', 2], ['fire', 2], ['bomb', 1], ['pala', 1]]);
+  const made = countMade({}, [{ sp: 'fire' }, { sp: 'fire' }, { sp: 'pala' }, { sp: 'bomb' }]);
+  assert.deepEqual(made, { fire: 2, pala: 1, bomb: 1 });
   g[5][0] = g[6][0] = board(EMPTY)[0][0];
   goals = goalsOf(lvl, { 0: 3 }, made, g);
   assert.equal(goalsDone(goals), true);
@@ -329,7 +435,7 @@ test('qty: singolare e plurale', async () => {
 
 test('isMove: vale solo se nasce una fila o c’è di mezzo una speciale', () => {
   const g = board(rows({ 0: '00.0', 4: '..P', 6: '..00' }));
-  g[6][2].sp = 'row'; g[6][3].sp = 'col';
+  g[6][2].sp = 'fire'; g[6][3].sp = 'fire';
   assert.equal(isMove(g, 0, 2, 0, 3), true);
   assert.equal(isMove(g, 0, 0, 0, 1), false);
   assert.equal(isMove(g, 4, 2, 4, 3), true, 'la Pala si scambia con tutto');

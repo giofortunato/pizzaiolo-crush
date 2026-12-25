@@ -6,11 +6,11 @@
 import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { LEVELS, COAL, COAL_TURNS } from '../src/data.js';
+import { LEVELS, COAL, DOUGH, COAL_TURNS } from '../src/data.js';
 import { BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_UNLOCK } from '../src/minigames.js';
 import {
   keyOf, findMatches, findMoves, swapCells, planSpecials, clearStep, collapse,
-  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf, countBells, placeBell,
+  newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf, countBells, placeBell, isIng,
 } from '../src/rules.js';
 
 const games = +process.argv[2] || 300;
@@ -25,13 +25,14 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
   let useful = 0;
   const step = (clear, create) => {
     const res = clearStep(grid, clear, create, wanted);
-    for (const x of res.created) if (lvl.make && lvl.make[x.sp === 'bomb' ? 'pala' : 'fire']) useful += 2;
+    for (const x of res.created) if (lvl.make && lvl.make[x.sp]) useful += 2;
     countMade(st.made, res.created);
     if (lvl.cook) useful += 2 * res.damaged.length; // un colpo all'impasto è già mezzo lavoro
     for (const { x } of res.removed) {
       if (x.bell) { st.bell = true; useful += 2; }
       if (x.t === COAL) { st.hit = true; useful += 2; }
-      if (x.t >= 90) { if (lvl.cook) useful += 2; continue; }
+      if (x.t === DOUGH && lvl.cook) useful += 2;
+      if (!isIng(x)) continue;
       if (wanted(x.t)) useful++;
       got[x.t] = (got[x.t] || 0) + 1;
     }
@@ -40,7 +41,7 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
   const a = grid[r1][c1], b = grid[r2][c2];
   swapCells(grid, r1, c1, r2, c2);
   let swapped = [a, b];
-  const combo = comboClear(grid, a, b, rnd);
+  const combo = comboClear(grid, a, b, wanted);
   if (combo) { step(new Set(combo.keys), new Map()); swapped = null; }
   for (;;) {
     const groups = findMatches(grid);

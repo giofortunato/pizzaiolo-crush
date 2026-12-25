@@ -1,9 +1,9 @@
 import { Animated } from 'react-native';
-import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, TOOLS, LOGS, RUSH, RUSH_SECONDS, LINK, levelFor } from './data';
+import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, BORED, SHOUTS, TOOLS, LOGS, RUSH, RUSH_SECONDS, LINK, levelFor } from './data';
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
-  placeBell, countBells, isMove, isIng, usefulMove,
+  placeBell, countBells, isMove, isIng, usefulMove, BLAST,
 } from './rules';
 import { pizzaSpots } from './spots';
 import {
@@ -22,7 +22,9 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAn
 // esci dall'ora di punta, ricominci, apri un altro ordine. Vedi Game.tick e Game.guard.
 const CANCEL = new Error('partita cambiata');
 const TALK_MS = 2400;
-const POPS = 16;       // oltre questi pezzi in un colpo (una Pala, più Forni) niente scoppi: bastano le vampate
+const POPS = 16;       // oltre questi pezzi in un colpo (una Pala, più Forni) niente briciole: bastano le vampate
+const BIG_HIT = 14;    // da questi pezzi in un colpo il cliente esulta
+const BORED_AFTER = 3; // mosse di fila che al cliente non servono prima che si spazientisca
 const EDGE_MS = 1500; // vedi edgeSwipe
 const near = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
 
@@ -39,6 +41,8 @@ export class Game {
     this.progress = emptyProgress();
     this.effects = [];
     this.talk = null;
+    this.look = null;   // espressione del cliente in questo momento (vedi react)
+    this.jolt = new Animated.Value(0); // scossa del tagliere (vedi quake)
     this.notice = null; // avviso del gioco sotto gli attrezzi
     // Finché non parte un ordine (startLevel o resume) non c'è niente in tavola.
     this.lvl = null;
@@ -51,7 +55,7 @@ export class Game {
     this.score = 0; // punti dell'ordine in corso
     this.moves = this.startMoves = 0;
     this.got = {};
-    this.made = {}; // Forni e Pale creati in questo ordine
+    this.made = {}; // Forni, Bombe e Pale creati in questo ordine
     this.burn = 0;  // mosse di fila senza togliere carbone
     this.extra = 0; // mosse regalate (Legna, campanello): non contano per stelle e bonus
     this.spots = {};
@@ -241,7 +245,9 @@ export class Game {
     this.tool = null;
     this.guide = null;
     clearTimeout(this.talkTimer);
+    clearTimeout(this.lookTimer);
     this.talk = null;
+    this.look = null;
     this.notice = null;
     this.tiles = new Map();
     this.grid = cells.map((row, r) => row.map((x, c) => this.makeTile(x, r, c)));
@@ -249,7 +255,9 @@ export class Game {
     this.bells = 0;     // campanelli comparsi in questo ordine
     this.sinceBell = 0; // mosse dall'ultimo campanello
     this.bellHit = false;
-    this.said = {};     // battute già dette dal cliente (vedi chat)
+    this.said = {};     // battute già dette dal cliente (vedi chat e cheer)
+    this.dull = 0;      // mosse di fila che al cliente non sono servite a niente
+    this.helped = false;
   }
 
   // `gift`: mosse regalate dal cliente paziente (vedi patience).
@@ -501,7 +509,7 @@ export class Game {
   }
 
   // ---------- input ----------
-  // Impasto crudo e ingredienti infarinati non si spostano: la tessera si scuote e basta.
+  // Impasto crudo e ingredienti col lucchetto non si spostano: la tessera si scuote e basta.
   refuse(tile) {
     this.sel = null;
     this.shake(tile);
@@ -564,13 +572,19 @@ export class Game {
     this.emit();
     await this.tick(wait(200));
 
-    const combo = comboClear(this.grid, a, b, () => this.rnd());
+    const combo = comboClear(this.grid, a, b, (t) => this.wants(t));
     if (combo) {
       this.spendMove();
-      if (combo.kind === 'all') this.say('Forno a 900 gradi!');
-      else if (combo.kind === 'fire') this.say('Tutti in forno!');
-      else if (combo.kind === 'cross') this.say('Doppio forno!');
-      haptic('heavy'); sfx('fire');
+      if (SHOUTS[combo.kind]) { this.say(SHOUTS[combo.kind], { loud: true }); this.react('happy', TALK_MS); }
+      haptic('heavy');
+      // Pala con un'altra speciale: prima si vede chi diventa Forno o Bomba, poi scatta tutto.
+      if (combo.kind === 'fire' || combo.kind === 'party') {
+        for (const k of combo.keys) { const x = this.grid[Math.floor(k / N)][k % N]; if (x.sp) this.bounce(x); }
+        sfx('special');
+        this.emit();
+        await this.tick(wait(420));
+      }
+      sfx('fire');
       await this.clearSet(new Set(combo.keys), new Map(), 2);
       await this.resolve(null);
     } else {
@@ -597,6 +611,8 @@ export class Game {
   // Fine di una mossa: carbone, bollini, rimescolata se serve, controllo della fine, salvataggio.
   // `turn` = false per gli attrezzi: non sono mosse, quindi non fanno avanzare il carbone né i bollini.
   async settle(turn = true) {
+    if (turn) this.dull = this.helped ? 0 : this.dull + 1;
+    this.helped = false;
     if (this.mode !== 'rush' && !this.done()) await this.burnCoal(turn);
     if (this.bellHit) {
       this.bellHit = false;
@@ -616,16 +632,40 @@ export class Game {
     this.runNext();
   }
 
-  // Il cliente dice la sua a metà ordine e quando restano poche mosse (`half` e `low` in data.js),
+  // ---------- il cliente ----------
+  // Il cliente dice la sua a metà ordine, quando restano poche mosse (`half` e `low` in data.js) e quando si annoia,
   // una volta sola per partita e senza coprire gli avvisi del gioco.
   chat() {
-    if (this.mode === 'rush' || this.talk) return;
+    if (this.mode === 'rush') return;
+    const bored = this.dull >= BORED_AFTER;
+    if (bored) this.react('bored', TALK_MS);
+    if (this.talk) return;
     const goals = this.goals(), sum = (k) => goals.reduce((n, g) => n + g[k], 0);
-    const line = this.moves <= 3 ? 'low' : sum('left') <= sum('need') / 2 ? 'half' : null;
+    const line = this.moves <= 3 ? 'low' : bored ? 'bored' : sum('left') <= sum('need') / 2 ? 'half' : null;
     if (!line || this.said[line]) return;
     this.said[line] = true;
-    this.say(this.lvl[line]);
+    this.say(bored && line === 'bored' ? BORED[Math.floor(Math.random() * BORED.length)] : this.lvl[line]);
   }
+
+  // Colpo grosso o reazione a catena: esulta ad alta voce, la prima volta con la sua frase (`wow` in data.js).
+  cheer() {
+    haptic('heavy');
+    this.react('happy', TALK_MS);
+    if (this.talk && this.talk.rank) return; // c'è un avviso, una spiegazione o un'altra esclamazione: la sua frase resta per dopo
+    const own = !this.said.wow && this.lvl.wow;
+    this.said.wow = true;
+    this.say(own || PRAISE[Math.floor(Math.random() * PRAISE.length)], { loud: true });
+  }
+
+  // Cambia espressione ('happy', 'wow', 'worried', 'bored': vedi avatars.js), poi torna come prima.
+  react(look, ms = 1500) {
+    clearTimeout(this.lookTimer);
+    this.look = look;
+    this.lookTimer = setTimeout(() => { this.look = null; this.emit(); }, ms);
+  }
+
+  // La faccia da mostrare adesso: la reazione del momento, altrimenti preoccupata se restano poche mosse.
+  mood() { return this.look || (this.mode !== 'rush' && !this.over && this.moves <= 3 ? 'worried' : null); }
 
   // ---------- campanello ----------
   // Ogni tanto un ingrediente prende un campanello (vedi minigames.js). Solo negli ordini, non nell'ora di punta.
@@ -690,12 +730,13 @@ export class Game {
     if (hit || !countOf(this.grid, COAL)) { this.burn = 0; return; }
     if (!turn) return;
     this.burn++;
-    if (this.burn === COAL_TURNS - 1) this.say('Attento: il carbone sta per allargarsi!', null, true);
+    if (this.burn === COAL_TURNS - 1) this.say('Attento: il carbone sta per allargarsi!', { hot: true });
     if (this.burn < COAL_TURNS) return;
     this.burn = 0;
     const x = spreadCoal(this.grid, () => this.rnd());
     if (!x) return;
-    this.say('Il carbone si è allargato! Toglilo con una fila lì accanto.', null, true);
+    this.say('Il carbone si è allargato! Toglilo con una fila lì accanto.', { hot: true });
+    this.react('worried', TALK_MS);
     this.bounce(x);
     haptic('error'); sfx('bad');
     this.emit();
@@ -715,16 +756,15 @@ export class Game {
       await this.clearSet(clear, create, combo);
       swapped = null;
     }
-    if (combo >= 3) { this.say(PRAISE[Math.floor(Math.random() * PRAISE.length)]); haptic('heavy'); }
+    if (combo >= 3) this.cheer();
     if (combo > this.progress.stats.combo) this.stat({ combo });
     return combo;
   }
 
   // Applica clearStep() delle regole e ci mette sopra animazioni, suoni e punti.
   async clearSet(clear, create, combo) {
-    const wanted = (t) => !!this.lvl.need[t] && (this.got[t] || 0) < this.lvl.need[t];
-    const { beams, fired, created, removed, damaged } = clearStep(this.grid, clear, create, wanted);
-    for (const b of beams) this.fx({ kind: 'beam', ...b });
+    const { beams, blasts, fired, created, removed, damaged } = clearStep(this.grid, clear, create, (t) => this.wants(t));
+    this.flames(beams, blasts);
     for (const t of created) this.bounce(t);
     for (const t of damaged) this.bounce(t);
     countMade(this.made, created);
@@ -732,21 +772,26 @@ export class Game {
     for (const x of created) if (x.bell) { x.bell = false; this.bellHit = true; }
     if (removed.some(({ x }) => x.bell)) this.bellHit = true;
     const st = this.progress.stats;
-    const fire = created.filter((x) => x.sp !== 'bomb').length, pala = created.length - fire;
+    const { fire = 0, bomb = 0, pala = 0 } = countMade({}, created);
     const dough = removed.filter(({ x }) => x.t === DOUGH).length, coal = removed.filter(({ x }) => x.t === COAL).length;
-    if (fire || pala || dough || coal) this.stat({ fire: st.fire + fire, pala: st.pala + pala, dough: st.dough + dough, coal: st.coal + coal });
-    if (created.length) { haptic('heavy'); sfx('special'); }
+    if (created.length || dough || coal) this.stat({ fire: st.fire + fire, bomb: st.bomb + bomb, pala: st.pala + pala, dough: st.dough + dough, coal: st.coal + coal });
+    if (created.length || dough || coal || damaged.length) this.helped = true;
+    if (created.length) { haptic('heavy'); this.react('wow'); }
+    if (blasts.length) { haptic('heavy'); sfx('boom'); }
+    else if (created.length) sfx('special');
     else if (fired) sfx('fire');
-    // Il primo Forno e la prima Pala di sempre si spiegano sul momento.
-    if (fire && !st.fire) this.say(`Un Forno! Mettilo in fila: brucia tutta la ${created.find((x) => x.sp !== 'bomb').sp === 'row' ? 'riga' : 'colonna'}.`, null, false, 5000);
-    else if (pala && !st.pala) this.say('Una Pala! Scambiala con un ingrediente: li prende tutti.', null, false, 5000);
+    // La prima speciale di ogni tipo si spiega sul momento.
+    if (fire && !st.fire) this.say('Un Forno! Mettilo in fila: brucia riga e colonna.', { hold: 5000 });
+    else if (bomb && !st.bomb) this.say('Una Bomba! Scambiala con un vicino: scoppia tutto attorno.', { hold: 5000 });
+    else if (pala && !st.pala) this.say('Una Pala! Scambiala con un ingrediente: li prende tutti.', { hold: 5000 });
 
     let pine = 0, sr = 0, scc = 0;
     const flown = {}, n = removed.length;
     for (const { x: t, r, c } of removed) {
-      if (wanted(t.t) && (flown[t.t] || 0) < 2) {
+      if (this.wants(t.t)) {
+        this.helped = true;
         flown[t.t] = (flown[t.t] || 0) + 1;
-        this.fx({ kind: 'fly', t: t.t, r, c });
+        if (flown[t.t] <= 2) this.fx({ kind: 'fly', t: t.t, r, c });
       }
       if (n <= POPS) this.fx({ kind: 'pop', r, c });
       this.collect(t.t);
@@ -758,8 +803,8 @@ export class Game {
     const pts = n * 10 * combo;
     this.score += pts;
     if (n) { this.fx({ kind: 'float', text: '+' + pts, r: sr / n, c: scc / n }); haptic('light'); if (!created.length && !fired) sfx('pop' + Math.min(combo, 4)); }
-    if (pine && this.lvl.nonno) sfx('nonno');
-    if (pine && this.lvl.nonno) this.say(NONNO[this.nonnoCount++ % NONNO.length], 'gennaro', true);
+    if (n >= BIG_HIT) this.cheer();
+    if (pine && this.lvl.nonno) { sfx('nonno'); this.say(NONNO[this.nonnoCount++ % NONNO.length], { face: 'gennaro', hot: true }); }
     this.emit();
     await this.tick(wait(180));
     removed.forEach(({ x }) => this.tiles.delete(x.id));
@@ -784,10 +829,13 @@ export class Game {
   }
 
   // ---------- stato ----------
+  // L'ordine ha ancora bisogno di questo ingrediente?
+  wants(t) { return !!this.lvl.need[t] && (this.got[t] || 0) < this.lvl.need[t]; }
+
   collect(t) {
     if (t >= COAL) return;
     this.got = { ...this.got, [t]: (this.got[t] || 0) + 1 }; // oggetto nuovo: chi lo disegna vede che è cambiato
-    if (this.lvl.need[t] && this.got[t] === this.lvl.need[t]) this.say(`${T[t].n}: perfetto così!`);
+    if (this.lvl.need[t] && this.got[t] === this.lvl.need[t]) { this.say(`${T[t].n}: perfetto così!`); this.react('happy'); }
   }
 
   // Obiettivi dell'ordine con quanti ne mancano (vedi goalsOf nelle regole).
@@ -865,7 +913,7 @@ export class Game {
     }
   }
 
-  // Gran finale: le mosse avanzate diventano Forni, uno alla volta (+50 punti l'uno), poi scattano tutti insieme.
+  // Gran finale: le mosse avanzate diventano Forni e Bombe, una alla volta (+50 punti l'una), poi scattano tutti insieme.
   // Solo spettacolo: stelle, record e gettoni sono già salvati, e il totale è quello di sempre. Si salta toccando
   // la scacchiera; con "riduci movimento", o se il giocatore è già uscito, non c'è. Restituisce true se è stato saltato.
   async party(n) {
@@ -874,7 +922,8 @@ export class Game {
     const stop = new Promise((r) => { show.skip = () => { show.done = true; r(); }; });
     const pause = (ms) => this.tick(Promise.race([wait(ms), stop]));
     haptic('success');
-    this.say(`${qty(n, 'mossa avanzata', 'mosse avanzate')}: tutto in forno!`, null, false, 4000);
+    this.say(`${qty(n, 'mossa avanzata', 'mosse avanzate')}: tutto in forno!`, { hold: 4000 });
+    this.react('happy', 6000);
     await pause(350);
     const free = this.grid.flat().filter((x) => isIng(x) && !x.sp && !x.lock && !x.bell).map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]);
     const gap = Math.max(60, Math.min(140, 1500 / n));
@@ -883,7 +932,7 @@ export class Game {
       this.score += 50;
       if (free[i]) {
         const x = free[i][1];
-        x.sp = Math.random() < 0.5 ? 'row' : 'col';
+        x.sp = i % 3 === 2 ? 'bomb' : 'fire';
         this.bounce(x);
         this.fx({ kind: 'float', text: '+50', r: x.r, c: x.c });
       }
@@ -894,10 +943,10 @@ export class Game {
     await pause(300);
     if (!show.done) {
       const lit = this.grid.flat().filter((x) => x && x.sp).map((x) => keyOf(x.r, x.c));
-      const { beams, removed } = clearStep(this.grid, new Set(lit), new Map());
-      for (const b of new Map(beams.map((x) => [x.h + ':' + x.i, x])).values()) this.fx({ kind: 'beam', ...b });
+      const { beams, blasts, removed } = clearStep(this.grid, new Set(lit), new Map());
+      this.flames(beams, blasts);
       for (const { x } of removed) this.pop(x);
-      haptic('heavy'); sfx('fire');
+      haptic('heavy'); sfx(blasts.length ? 'boom' : 'fire');
       this.emit();
       await pause(200);
       removed.forEach(({ x }) => this.tiles.delete(x.id));
@@ -918,16 +967,32 @@ export class Game {
     this.emit();
   }
 
-  // `hold`: la frase resta per tanti millisecondi e le altre non la coprono, tranne gli avvisi (`hot`).
-  say(text, face, hot, hold = 0) {
-    if (this.talk && this.talk.hold && !hot) return;
+  // `hot`: un avviso, in rosso. `loud`: un'esclamazione, scritta in grande. `face`: chi parla al posto del cliente.
+  // `hold`: una spiegazione, che resta per tanti millisecondi.
+  // Finché una frase è a schermo la copre solo una che conta almeno quanto lei: avvisi, spiegazioni, esclamazioni, il resto.
+  say(text, { face, hot, loud, hold = 0 } = {}) {
+    const rank = hot ? 3 : hold ? 2 : loud ? 1 : 0;
+    if (this.talk && rank < this.talk.rank) return;
     clearTimeout(this.talkTimer);
-    this.talk = { text, face, hot, hold: !!hold };
+    this.talk = { text, face, hot, loud, rank };
     this.talkTimer = setTimeout(() => { this.talk = null; this.emit(); }, hold || TALK_MS);
     this.emit();
   }
 
-  // Effetti (fiammate, punti, ingredienti che volano). Quelli nati insieme spariscono insieme, con un aggiornamento solo.
+  // Vampate dei Forni e scoppi delle Bombe. Tante Bombe insieme partono una dietro l'altra, come i fuochi d'artificio.
+  flames(beams, blasts) {
+    for (const b of beams) this.fx({ kind: 'beam', ...b });
+    blasts.forEach((b, i) => this.fx({ kind: 'blast', ...b, delay: i * Math.min(50, 300 / blasts.length) }));
+    if (blasts.length) this.quake(blasts.length > 1 || blasts[0].d > BLAST ? 1.6 : 1);
+  }
+
+  // Scossa del tagliere quando scoppia una Bomba.
+  quake(k = 1) {
+    if (motion.reduce) return;
+    Animated.sequence([-5, 5, -4, 3, -1, 0].map((x) => Animated.timing(this.jolt, { toValue: x * k, duration: 45, useNativeDriver: true }))).start();
+  }
+
+  // Effetti (fiammate, scoppi, punti, ingredienti che volano). Quelli nati insieme spariscono insieme, con un aggiornamento solo.
   fx(e) {
     const id = ++this.uid;
     this.effects = [...this.effects, { ...e, id }];

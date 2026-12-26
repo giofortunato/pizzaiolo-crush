@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS } from '../src/data.js';
+import { CAT, LEVELS } from '../src/data.js';
 import { newBoard } from '../src/rules.js';
 import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
@@ -64,6 +64,15 @@ test('sanitize: partita in corso rotta = nessuna partita, ma i progressi restano
     assert.equal(p.unlocked, 6);
     assert.deepEqual(p.stars, { 0: 2 });
   }
+});
+
+test('sanitize: la partita con il gatto e il caffè si riprende dov’era', () => {
+  const grid = newBoard(LEVELS[27]), cur = { ...current(), mode: 'level', day: null, lvlIdx: 27, grid };
+  for (const row of grid) for (const x of row) if (x.t === CAT) x.hp = 1;
+  const p = sanitize(JSON.parse(JSON.stringify({ ...emptyProgress(), unlocked: 27, current: cur })));
+  assert.deepEqual(p.current, cur);
+  grid[6][3].hp = 2; // un gatto sveglio a metà non esiste
+  assert.equal(sanitize({ ...emptyProgress(), unlocked: 27, current: cur }).current, null);
 });
 
 test('recordWin: sblocca il prossimo, tiene il meglio, un gettone per stella nuova', () => {

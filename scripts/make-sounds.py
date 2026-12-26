@@ -87,6 +87,42 @@ def pop(f):
     return tone(0.09, f * 1.6, f, vol=0.6, release=0.8)
 
 
+def clink(f, vol=0.4):
+    """Porcellana: tre note che non vanno d'accordo, le più alte si spengono prima."""
+    n = int(0.3 * RATE)
+    parts = ((1, 1, 0.07), (1.67, 0.6, 0.045), (2.74, 0.35, 0.025))
+    return [vol * min(1.0, i / 20) * (1 - i / n) * sum(a * math.exp(-i / RATE / d) * math.sin(2 * math.pi * f * k * i / RATE) for k, a, d in parts)
+            for i in range(n)]
+
+
+def curve(points, k):
+    """Il valore al tempo k (0-1) di una linea spezzata: [(tempo, valore), ...]."""
+    for (k0, v0), (k1, v1) in zip(points, points[1:]):
+        if k <= k1:
+            return v0 + (v1 - v0) * (k - k0) / (k1 - k0)
+    return points[-1][1]
+
+
+def voice(dur, pitch, mouth, loud, vol=0.5, roll=0.0):
+    """Un verso: una nota ricca (`pitch`, in Hz) che passa da una bocca che cambia forma (`mouth`: le due risonanze che fanno
+    la vocale, in Hz). `loud` è il volume. Tutti sono curve nel tempo. `roll`: quante volte al secondo vibra, come nelle fusa."""
+    n, ph, out = int(dur * RATE), 0.0, []
+    for i in range(n):
+        k = i / n
+        f = curve(pitch, k)
+        ph += 2 * math.pi * f / RATE
+        f1, f2 = curve([(t, a) for t, a, _ in mouth], k), curve([(t, b) for t, _, b in mouth], k)
+        s = 0.0
+        for h in range(1, int(min(6000, RATE / 2) / f) + 1):
+            x = h * f
+            gain = 1 / (1 + ((x - f1) / 170) ** 2) + 0.6 / (1 + ((x - f2) / 260) ** 2) + 0.04
+            s += gain / h ** 0.5 * math.sin(h * ph)
+        if roll:
+            s *= 0.55 + 0.45 * math.sin(2 * math.pi * roll * i / RATE)
+        out.append(s * vol * curve(loud, k))
+    return out
+
+
 def jingle():
     run = seq(*(tone(0.085, note(n), vol=0.28, release=0.5) for n in ('C5', 'E5', 'G5', 'C6', 'E6')))
     fan = seq(
@@ -117,6 +153,13 @@ SOUNDS = {
     'fire': lambda: mix(noise(0.45, 0.5), tone(0.45, 180, 70, vol=0.25, release=0.8)),
     # scoppia una Bomba: colpo secco e basso, poi il rombo che si spegne
     'boom': lambda: mix(mix(noise(0.08, 0.9, 0.95, 0.5), noise(0.75, 0.75, 0.95, 0.05)), tone(0.6, 150, 38, vol=0.75, attack=0.002, release=0.9)),
+    # il caffè arriva al cliente: la tazzina sul piattino
+    'cup': lambda: mix(clink(1850), [0.0] * int(0.09 * RATE) + clink(2280, 0.3)),
+    # il gatto si muove nel sonno: "mrr?"
+    'purr': lambda: voice(0.3, [(0, 300), (0.6, 360), (1, 520)], [(0, 500, 1500), (1, 700, 1900)], [(0, 0), (0.15, 1), (0.7, 0.9), (1, 0)], 0.35, roll=27),
+    # il gatto se ne va: "miao"
+    'meow': lambda: voice(0.62, [(0, 520), (0.25, 760), (0.5, 720), (1, 430)], [(0, 420, 2700), (0.2, 500, 2900), (0.5, 1150, 1900), (1, 620, 1150)],
+                          [(0, 0), (0.08, 0.35), (0.25, 0.9), (0.55, 1), (1, 0)], 0.4),
     # il nonno brontola
     'nonno': lambda: seq(tone(0.16, 150, 120, soft_square, 0.35, vibrato=0.06), tone(0.22, 135, 95, soft_square, 0.35, vibrato=0.06), gap=0.04),
     # pizza servita: scaletta veloce, tre note di fanfara e accordo finale

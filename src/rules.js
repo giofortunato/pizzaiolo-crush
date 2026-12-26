@@ -1,19 +1,24 @@
 // Regole pure del gioco: niente React, niente animazioni, niente suoni.
 // Lavorano su una griglia N×N di celle { t, sp, hp, lock } (o null se vuota),
 // quindi si possono provare con `npm test` e usare in scripts/sim.mjs.
-import { N, PALA, BOMB, DOUGH, COAL, T } from './data.js';
+import { N, PALA, BOMB, DOUGH, COAL, CUP, CAT, CAT_AT, CAT_NAPS, T } from './data.js';
 
 export const keyOf = (r, c) => r * N + c;
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-// Un ingrediente vero (non impasto crudo, non carbone, non Pala né Bomba).
-export const isIng = (x) => !!x && x.t < COAL;
+// Un ingrediente vero: un posto in T. Ostacoli, caffè, Pala e Bomba hanno numeri più alti.
+export const isIng = (x) => !!x && x.t < T.length;
 // Ostacoli che si tolgono colpendoli o facendo file lì accanto: impasto crudo e carbone.
 const isBlock = (x) => !!x && (x.t === DOUGH || x.t === COAL);
 // Pala e Bomba: oggetti che si usano scambiandoli con un vicino qualsiasi, senza bisogno di fare fila.
 export const isTool = (x) => !!x && (x.t === PALA || x.t === BOMB);
-// Il giocatore può spostarla? Impasto crudo, carbone e ingredienti col lucchetto no.
-export const canMove = (x) => !!x && !isBlock(x) && !x.lock;
+// Quello che una fila o una speciale porta via: ingredienti, Pale e Bombe. Il caffè no: resta, e scende.
+const canGo = (x) => isIng(x) || isTool(x);
+// Il giocatore può spostarla? Impasto crudo, carbone, gatto e ingredienti col lucchetto no.
+export const canMove = (x) => (canGo(x) || (!!x && x.t === CUP)) && !x.lock;
+// Il gatto occupa quattro celle uguali, e sta fermo dov'è anche se sotto si libera il posto.
+const isCat = (x) => !!x && x.t === CAT;
+const underCat = (r, c) => r >= CAT_AT[0] && r < CAT_AT[0] + 2 && c >= CAT_AT[1] && c < CAT_AT[1] + 2;
 
 export function tAt(grid, r, c) {
   const x = grid[r] && grid[r][c];
@@ -52,18 +57,26 @@ export function swapCells(grid, r1, c1, r2, c2) {
   const a = grid[r1][c1]; grid[r1][c1] = grid[r2][c2]; grid[r2][c2] = a;
 }
 
-// Scambiare queste due celle vicine ha effetto? Sì se una è una Pala o una Bomba, se sono due speciali o se nasce una fila.
-export function isMove(grid, r1, c1, r2, c2) {
+// Un caffè si può sempre passare alla casella sotto, anche senza fare fila: costa una mossa come le altre, ma così non resta
+// mai incastrato (nelle ultime caselle le file sono poche: senza, in una partita su quattro servivano più di quaranta mosse).
+export function isCarry(grid, r1, c1, r2, c2) {
+  const [up, down] = r1 < r2 ? [grid[r1][c1], grid[r2][c2]] : [grid[r2][c2], grid[r1][c1]];
+  return c1 === c2 && !!up && up.t === CUP && isIng(down) && canMove(down);
+}
+
+// Scambiare queste due celle vicine ha effetto? Sì se una è una Pala o una Bomba, se sono due speciali, se nasce una fila
+// o se un caffè scende di una casella (`carry` = false: quest'ultimo non vale).
+export function isMove(grid, r1, c1, r2, c2, carry = true) {
   const a = grid[r1] && grid[r1][c1], b = grid[r2] && grid[r2][c2];
   if (!canMove(a) || !canMove(b)) return false;
-  if (isTool(a) || isTool(b) || (a.sp && b.sp)) return true;
+  if (isTool(a) || isTool(b) || (a.sp && b.sp) || (carry && isCarry(grid, r1, c1, r2, c2))) return true;
   swapCells(grid, r1, c1, r2, c2);
   const ok = findMatches(grid).length > 0;
   swapCells(grid, r1, c1, r2, c2);
   return ok;
 }
 
-// Tutte le coppie di celle adiacenti che si possono scambiare con effetto.
+// Tutte le coppie di celle adiacenti che si possono scambiare con effetto. `onlyFirst`: ne basta una, che non sia portare giù un caffè.
 export function findMoves(grid, onlyFirst = false) {
   const out = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -73,7 +86,7 @@ export function findMoves(grid, onlyFirst = false) {
     for (const [dr, dc] of tool ? DIRS : [[0, 1], [1, 0]]) {
       const r2 = r + dr, c2 = c + dc, b = grid[r2] && grid[r2][c2];
       if (!b || (!tool && isTool(b))) continue; // Pala e Bomba sono già contate dalla loro cella
-      if (!isMove(grid, r, c, r2, c2)) continue;
+      if (!isMove(grid, r, c, r2, c2, !onlyFirst)) continue;
       out.push([[r, c], [r2, c2]]);
       if (onlyFirst) return out;
     }
@@ -81,16 +94,16 @@ export function findMoves(grid, onlyFirst = false) {
   return out;
 }
 
-// Una mossa valida qualsiasi, o null.
+// Una mossa valida qualsiasi, o null: allora si rimescola. Un caffè da portare giù non conta, perché da solo non apre niente.
 export function findMove(grid) { return findMoves(grid, true)[0] || null; }
 
 // Quanto serve all'ordine una mossa, guardando solo il primo effetto (quello che si capisce a occhio, senza le cadute):
-// un punto per ingrediente richiesto, due per carbone tolto, impasto da cuocere colpito, bollino preso
-// e per ogni speciale che il cliente vuole vedere. Zero = mossa valida ma inutile.
+// un punto per ingrediente richiesto e per ogni casella di cui scende un caffè, due per carbone tolto, impasto da cuocere
+// colpito, gatto disturbato, bollino preso e per ogni speciale che il cliente vuole vedere. Zero = mossa valida ma inutile.
 export function moveValue(grid, [[r1, c1], [r2, c2]], lvl, got = {}, made = {}) {
   const g = grid.map((row) => row.map((x) => x && plainCell(x)));
   const left = (t) => (lvl.need[t] || 0) - (got[t] || 0);
-  const a = g[r1][c1], b = g[r2][c2];
+  const a = g[r1][c1], b = g[r2][c2], high = cupsHigh(g);
   swapCells(g, r1, c1, r2, c2);
   const combo = comboClear(g, a, b, (t) => left(t) > 0);
   const groups = combo ? [] : findMatches(g);
@@ -111,6 +124,8 @@ export function moveValue(grid, [[r1, c1], [r2, c2]], lvl, got = {}, made = {}) 
     const now = countMade({}, res.created);
     for (const k in lvl.make) v += 2 * Math.max(0, Math.min(now[k] || 0, lvl.make[k] - (made[k] || 0)));
   }
+  if (res.cat) v += 2;
+  if (high) { collapse(g); v += high - cupsHigh(g); }
   return v;
 }
 
@@ -164,7 +179,7 @@ export function around(r, c, d = BLAST) {
  *   Bomba + ingrediente     -> 'bomb':  scoppia tutto attorno a dove è arrivata
  *   Bomba + Bomba           -> 'boom':  uno scoppio solo, più grande
  *   Bomba + Forno           -> 'cross': tre righe e tre colonne
- *   Pala + ingrediente      -> 'type':  tutti gli ingredienti di quel tipo
+ *   Pala + ingrediente      -> 'type':  tutti gli ingredienti di quel tipo (con un caffè, quello che serve di più)
  *   Pala + Forno            -> 'fire':  tutti quelli di quel tipo diventano Forni e scattano
  *   Pala + Bomba            -> 'party': tutti quelli del tipo che serve di più (`wanted`) scoppiano come Bombe
  *   Pala + Pala             -> 'all':   tutta la scacchiera
@@ -190,7 +205,7 @@ export function comboClear(grid, a, b, wanted = () => false) {
   } else {
     const bomb = other.sp === 'bomb';
     kind = bomb ? 'party' : other.sp ? 'fire' : 'type';
-    keys = ofType(grid, bomb ? commonType(grid, wanted) : other.t);
+    keys = ofType(grid, bomb || !isIng(other) ? commonType(grid, wanted) : other.t);
     if (other.sp) for (const k of keys) { const x = grid[Math.floor(k / N)][k % N]; if (!x.sp) x.sp = other.sp; }
     if (bomb) keys.push(at(other));
   }
@@ -221,8 +236,9 @@ export function commonType(grid, wanted = () => false) {
  * Toglie dalla griglia le celle di `clear` (Set di chiavi), con tutto quello che ne segue:
  * - le speciali colpite scattano a catena (il Forno brucia riga e colonna, la Bomba scoppia attorno, la Pala prende un tipo di ingrediente);
  * - le celle in `create` non spariscono ma diventano speciali;
- * - impasto crudo e carbone vicini a una fila (o colpiti da una speciale) perdono un colpo, a zero spariscono.
- * Modifica `grid` e `clear`. Restituisce cosa è successo, per animazioni e punteggio.
+ * - impasto crudo e carbone vicini a una fila (o colpiti da una speciale) perdono un colpo, a zero spariscono;
+ * - anche il gatto si disturba così, una volta sola per colpo: a zero se ne va e libera le sue quattro caselle.
+ * Modifica `grid` e `clear`. Restituisce cosa è successo, per animazioni e punteggio (`cat`: il gatto, se è stato disturbato).
  */
 export function clearStep(grid, clear, create = new Map(), wanted = () => false) {
   const matched = [...clear];
@@ -260,23 +276,31 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     created.push(x);
   }
 
-  // impasto crudo e carbone: colpiti direttamente, oppure accanto a una fila
+  // impasto crudo, carbone e gatto: colpiti direttamente, oppure accanto a una fila
   const hits = new Set();
-  for (const k of clear) { const x = grid[Math.floor(k / N)][k % N]; if (isBlock(x)) hits.add(k); }
+  let cat = null;
+  const hit = (r, c) => {
+    const x = grid[r] && grid[r][c];
+    if (isBlock(x)) hits.add(keyOf(r, c));
+    else if (isCat(x)) cat = x;
+  };
+  for (const k of clear) hit(Math.floor(k / N), k % N);
   for (const k of matched) {
     const r = Math.floor(k / N), c = k % N;
-    if (!grid[r][c] || isBlock(grid[r][c])) continue;
-    for (const [dr, dc] of DIRS) {
-      const y = grid[r + dr] && grid[r + dr][c + dc];
-      if (isBlock(y)) hits.add(keyOf(r + dr, c + dc));
-    }
+    if (canGo(grid[r][c])) for (const [dr, dc] of DIRS) hit(r + dr, c + dc);
+  }
+  if (cat) {
+    // In partita le quattro caselle sono lo stesso gatto, altrove quattro celle uguali: ognuno conta una volta.
+    const bed = catCells(grid);
+    for (const x of new Set(bed.map(([r, c]) => grid[r][c]))) x.hp--;
+    if (cat.hp <= 0) for (const [r, c] of bed) grid[r][c] = null;
   }
 
   const removed = [], damaged = [];
   for (const k of clear) {
     if (create.has(k)) continue;
     const r = Math.floor(k / N), c = k % N, x = grid[r][c];
-    if (!x || isBlock(x)) continue;
+    if (!canGo(x)) continue;
     removed.push({ x, r, c });
     grid[r][c] = null;
   }
@@ -286,7 +310,14 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
     if (x.hp <= 0) { removed.push({ x, r, c }); grid[r][c] = null; } else damaged.push(x);
   }
   const beams = [...[...rows].map((i) => ({ h: true, i })), ...[...cols].map((i) => ({ h: false, i }))];
-  return { beams, blasts, fired, created, removed, damaged };
+  return { beams, blasts, fired, created, removed, damaged, cat };
+}
+
+// Le caselle su cui dorme il gatto.
+function catCells(grid) {
+  const out = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (isCat(grid[r][c])) out.push([r, c]);
+  return out;
 }
 
 // Fa cadere le celle nei buchi. Restituisce chi si è mosso e quali celle in alto restano da riempire
@@ -294,39 +325,62 @@ export function clearStep(grid, clear, create = new Map(), wanted = () => false)
 export function collapse(grid) {
   const moved = [], holes = [];
   for (let c = 0; c < N; c++) {
-    let w = N - 1;
-    for (let r = N - 1; r >= 0; r--) {
+    const free = []; // le righe in cui si può cadere, dal fondo: tutte, tranne quelle del gatto
+    for (let r = N - 1; r >= 0; r--) if (!isCat(grid[r][c])) free.push(r);
+    let w = 0;
+    for (const r of free) {
       const x = grid[r][c];
       if (!x) continue;
-      if (w !== r) { grid[w][c] = x; grid[r][c] = null; moved.push({ x, r: w, c }); }
-      w--;
+      if (free[w] !== r) { grid[free[w]][c] = x; grid[r][c] = null; moved.push({ x, r: free[w], c }); }
+      w++;
     }
-    for (let r = w; r >= 0; r--) holes.push({ r, c, from: r - (w + 1) });
+    for (let i = w; i < free.length; i++) holes.push({ r: free[i], c, from: free[i] - (free.length - w) });
   }
   return { moved, holes };
 }
 
-// Scacchiera iniziale: nessuna fila già fatta, almeno una mossa possibile, più gli ostacoli del livello
-// (`dough` panetti di impasto crudo, `coal` pezzi di carbone, `locks` ingredienti col lucchetto).
+// Quante caselle ha ancora sotto di sé ogni caffè, in tutto. Quelle del gatto contano: finché dorme, di lì non si passa.
+export function cupsHigh(grid) {
+  let n = 0;
+  for (let r = 0; r < N; r++) for (const x of grid[r]) if (x && x.t === CUP) n += N - 1 - r;
+  return n;
+}
+
+// Un caffè arrivato nell'ultima riga va al cliente: toglie quelli arrivati e dice dov'erano.
+// Poi le loro colonne devono scendere ancora (collapse), e potrebbe arrivarne un altro.
+export function serveCups(grid) {
+  const served = [], r = N - 1;
+  for (let c = 0; c < N; c++) {
+    const x = grid[r][c];
+    if (x && x.t === CUP) { served.push({ x, r, c }); grid[r][c] = null; }
+  }
+  return served;
+}
+
+// Scacchiera iniziale: nessuna fila già fatta, almeno una mossa possibile, più i caffè del livello (`cups`, nella prima riga)
+// e i suoi ostacoli (`cat` il gatto, `dough` panetti di impasto crudo, `coal` pezzi di carbone, `locks` ingredienti col lucchetto).
 export function newBoard(lvl, rnd = Math.random) {
   const pick = () => lvl.types[Math.floor(rnd() * lvl.types.length)];
+  const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const s = a[i]; a[i] = a[j]; a[j] = s; } return a; };
   for (;;) {
     const g = [];
     for (let r = 0; r < N; r++) {
       g.push([]);
       for (let c = 0; c < N; c++) {
         let t;
-        do { t = pick(); } while (
+        if (lvl.cat && underCat(r, c)) t = CAT;
+        else do { t = pick(); } while (
           (c >= 2 && g[r][c - 1].t === t && g[r][c - 2].t === t) ||
           (r >= 2 && g[r - 1][c].t === t && g[r - 2][c].t === t) ||
           (r >= 1 && c >= 1 && g[r - 1][c].t === t && g[r][c - 1].t === t && g[r - 1][c - 1].t === t)
         );
-        g[r].push({ t, sp: null, hp: 0, lock: false });
+        g[r].push({ t, sp: null, hp: t === CAT ? CAT_NAPS : 0, lock: false });
       }
     }
+    if (lvl.cups) for (const x of mix([...g[0]]).slice(0, lvl.cups)) x.t = CUP;
     const cells = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
-    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const s = cells[i]; cells[i] = cells[j]; cells[j] = s; }
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (isIng(g[r][c])) cells.push([r, c]);
+    mix(cells);
     let dough = lvl.dough || 0, coal = lvl.coal || 0, locks = lvl.locks || 0;
     for (const [r, c] of cells) {
       if (dough > 0 && r >= 3) { g[r][c].t = DOUGH; g[r][c].hp = 2; dough--; }
@@ -364,13 +418,14 @@ export function countMade(made, created) {
 // Le speciali che un cliente può chiedere (`make` in data.js), col nome che hanno sulla comanda.
 const MAKES = { fire: 'Forni da accendere', bomb: 'Bombe da preparare', pala: 'Pale da preparare' };
 
-// Obiettivi dell'ordine: ingredienti, impasto da cuocere, Forni, Bombe e Pale.
+// Obiettivi dell'ordine: ingredienti, impasto da cuocere, caffè da portare, Forni, Bombe e Pale.
 // Ognuno ha `icon` (nome o numero per <Icon>), `need` e `left` (quanti ne mancano).
 export function goalsOf(lvl, got, made, grid) {
   const out = Object.keys(lvl.need).map((k) => ({
     id: 'i' + k, icon: +k, name: T[k].n, need: lvl.need[k], left: Math.max(0, lvl.need[k] - (got[k] || 0)),
   }));
   if (lvl.cook) out.push({ id: 'cook', icon: 'dough', name: 'Impasto da cuocere', need: lvl.dough || 0, left: countOf(grid, DOUGH) });
+  if (lvl.cups) out.push({ id: 'cups', icon: 'coffee', name: 'Caffè da portare', need: lvl.cups, left: countOf(grid, CUP) });
   for (const k in MAKES) {
     const need = (lvl.make && lvl.make[k]) || 0;
     if (need) out.push({ id: k, icon: k, name: MAKES[k], need, left: Math.max(0, need - (made[k] || 0)) });
@@ -394,14 +449,18 @@ export function starsFor(moves, startMoves) {
   return r >= 0.45 ? 3 : r >= 0.15 ? 2 : 1;
 }
 
-// Una griglia salvata è utilizzabile?
+// Una griglia salvata è utilizzabile? Conta solo se è fatta bene, non se ha gli ostacoli dell'ordine: una partita lasciata a metà
+// prima che arrivassero i caffè e il gatto si finisce com'era.
 export function validGrid(grid) {
-  if (!Array.isArray(grid) || grid.length !== N) return false;
-  for (const row of grid) {
-    if (!Array.isArray(row) || row.length !== N) return false;
-    for (const x of row) {
+  if (!Array.isArray(grid) || grid.length !== N || !grid.every((row) => Array.isArray(row) && row.length === N)) return false;
+  const cat = grid.flat().filter(isCat);
+  if (cat.length && (cat.length !== 4 || cat.some((x) => x.hp !== cat[0].hp) || !(cat[0].hp >= 1 && cat[0].hp <= CAT_NAPS))) return false;
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const x = grid[r][c];
       if (!x || !Number.isInteger(x.t)) return false;
-      if (!(x.t >= 0 && x.t < T.length) && ![DOUGH, COAL, PALA, BOMB].includes(x.t)) return false;
+      if (isCat(x) && !underCat(r, c)) return false;
+      if (!(x.t >= 0 && x.t < T.length) && ![DOUGH, COAL, PALA, BOMB, CUP, CAT].includes(x.t)) return false;
       if (x.t === COAL && x.hp !== 1) return false;
       if (x.sp != null && !['fire', 'bomb', 'pala', 'row', 'col'].includes(x.sp)) return false;
       if (x.t === DOUGH && !(x.hp >= 1 && x.hp <= 2)) return false;

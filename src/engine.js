@@ -1,9 +1,9 @@
 import { Animated } from 'react-native';
-import { N, DOUGH, COAL, COAL_TURNS, T, NONNO, PRAISE, BORED, SHOUTS, TOOLS, LOGS, RUSH, RUSH_SECONDS, LINK, levelFor } from './data';
+import { N, DOUGH, COAL, COAL_TURNS, CUP, CAT, T, NONNO, PRAISE, BORED, SHOUTS, TOOLS, LOGS, RUSH, RUSH_SECONDS, LINK, levelFor } from './data';
 import {
   keyOf, canMove, findMatches, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf,
-  placeBell, countBells, isMove, isIng, usefulMove, BLAST,
+  placeBell, countBells, isMove, isCarry, isIng, usefulMove, serveCups, BLAST,
 } from './rules';
 import { pizzaSpots } from './spots';
 import {
@@ -25,6 +25,7 @@ const TALK_MS = 2400;
 const POPS = 16;       // oltre questi pezzi in un colpo (una Pala, più Forni) niente briciole: bastano le vampate
 const BIG_HIT = 14;    // da questi pezzi in un colpo il cliente esulta
 const BORED_AFTER = 3; // mosse di fila che al cliente non servono prima che si spazientisca
+const CUP_POINTS = 100; // un caffè portato al cliente
 const EDGE_MS = 1500; // vedi edgeSwipe
 const near = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
 
@@ -250,7 +251,7 @@ export class Game {
     this.look = null;
     this.notice = null;
     this.tiles = new Map();
-    this.grid = cells.map((row, r) => row.map((x, c) => this.makeTile(x, r, c)));
+    this.lay(cells);
     this.genSpots();
     this.bells = 0;     // campanelli comparsi in questo ordine
     this.sinceBell = 0; // mosse dall'ultimo campanello
@@ -386,9 +387,20 @@ export class Game {
     this.emit();
   }
 
+  // Il coltello sul caffè o sul gatto non può fare niente: non si spende e resta in mano.
+  cantUse(p) {
+    const { t } = this.grid[p.r][p.c];
+    if (this.tool !== 'knife' || (t !== CUP && t !== CAT)) return false;
+    this.note(t === CAT ? 'Giù il coltello: il gatto non si tocca!' : 'Il coltello toglie gli ingredienti, non il caffè.');
+    haptic('error'); sfx('bad');
+    return true;
+  }
+
   async useTool(p) {
+    if (this.cantUse(p)) return;
     const name = this.tool;
     this.tool = null;
+    this.notice = null;
     this.busy = true;
     this.clearHint();
     this.guide = null;
@@ -429,6 +441,12 @@ export class Game {
   genSpots() { this.spots = pizzaSpots(this.lvl, this.lvlIdx); }
 
   // ---------- tessere ----------
+  // Mette in tavola una griglia delle regole. Il gatto è una tessera sola, quella della sua prima casella, che ne occupa quattro.
+  lay(cells) {
+    let cat = null;
+    this.grid = cells.map((row, r) => row.map((x, c) => (x.t === CAT ? cat || (cat = this.makeTile(x, r, c)) : this.makeTile(x, r, c))));
+  }
+
   // `src` è una cella delle regole: { t, sp, hp, lock }. La tessera aggiunge posizione e animazioni.
   makeTile(src, r, c, fromRow = r) {
     const tile = {
@@ -520,10 +538,11 @@ export class Game {
   }
 
   // ---------- input ----------
-  // Impasto crudo e ingredienti col lucchetto non si spostano: la tessera si scuote e basta.
+  // Impasto crudo, gatto e ingredienti col lucchetto non si spostano: la tessera si scuote e basta.
   refuse(tile) {
     this.sel = null;
     this.shake(tile);
+    if (tile.t === CAT) this.note('Il gatto non si sposta: lo svegliano le file lì accanto.');
     haptic('error'); sfx('bad');
     this.emit();
   }
@@ -576,6 +595,7 @@ export class Game {
     if (this.busy || this.over || this.modal) return;
     const a = this.grid[r1][c1], b = this.grid[r2][c2];
     if (!canMove(a) || !canMove(b)) { this.armHint(); return this.refuse(canMove(a) ? b : a); }
+    const carry = isCarry(this.grid, r1, c1, r2, c2);
     this.busy = true;
     this.clearHint();
     swapCells(this.grid, r1, c1, r2, c2); this.move(a, r2, c2); this.move(b, r1, c1);
@@ -599,7 +619,8 @@ export class Game {
       await this.clearSet(new Set(combo.keys), new Map(), 2);
       await this.resolve(null);
     } else {
-      if (!findMatches(this.grid).length) {
+      const lined = findMatches(this.grid).length > 0;
+      if (!lined && !carry) {
         swapCells(this.grid, r1, c1, r2, c2); this.move(a, r1, c1); this.move(b, r2, c2);
         haptic('error'); sfx('bad');
         await this.tick(wait(200));
@@ -611,7 +632,8 @@ export class Game {
         return;
       }
       this.spendMove();
-      await this.resolve([a, b]);
+      if (lined) await this.resolve([a, b]);
+      else { this.helped = true; await this.deliver(); await this.resolve(null); } // un caffè portato giù a mano, senza fila
     }
     if (this.guide) { this.guide = null; this.say('Bravo! Ora continua tu.'); }
     await this.settle();
@@ -774,10 +796,11 @@ export class Game {
 
   // Applica clearStep() delle regole e ci mette sopra animazioni, suoni e punti.
   async clearSet(clear, create, combo) {
-    const { beams, blasts, fired, created, removed, damaged } = clearStep(this.grid, clear, create, (t) => this.wants(t));
+    const { beams, blasts, fired, created, removed, damaged, cat } = clearStep(this.grid, clear, create, (t) => this.wants(t));
     this.flames(beams, blasts);
     for (const t of created) this.bounce(t);
     for (const t of damaged) this.bounce(t);
+    if (cat) this.wake(cat);
     countMade(this.made, created);
     // un campanello in fila (anche se lì nasce un Forno o una Pala) fa partire il mini gioco
     for (const x of created) if (x.bell) { x.bell = false; this.bellHit = true; }
@@ -786,7 +809,7 @@ export class Game {
     const { fire = 0, bomb = 0, pala = 0 } = countMade({}, created);
     const dough = removed.filter(({ x }) => x.t === DOUGH).length, coal = removed.filter(({ x }) => x.t === COAL).length;
     if (created.length || dough || coal) this.stat({ fire: st.fire + fire, bomb: st.bomb + bomb, pala: st.pala + pala, dough: st.dough + dough, coal: st.coal + coal });
-    if (created.length || dough || coal || damaged.length) this.helped = true;
+    if (created.length || dough || coal || damaged.length || cat) this.helped = true;
     if (created.length) { haptic('heavy'); this.react('wow'); }
     if (blasts.length) { haptic('heavy'); sfx('boom'); }
     else if (created.length) sfx('special');
@@ -817,10 +840,27 @@ export class Game {
     if (n >= BIG_HIT) this.cheer();
     if (pine && this.lvl.nonno) { sfx('nonno'); this.say(NONNO[this.nonnoCount++ % NONNO.length], { face: 'gennaro', hot: true }); }
     this.emit();
-    await this.tick(wait(180));
+    await this.tick(wait(cat && !cat.hp ? 420 : 180)); // il gatto che se ne va si guarda, prima che cada il resto
     removed.forEach(({ x }) => this.tiles.delete(x.id));
+    await this.fall();
+  }
+
+  // Cade tutto quello che può, poi i caffè arrivati in fondo escono.
+  async fall() {
     await this.gravity();
     await this.tick(wait(280));
+    await this.deliver();
+  }
+
+  // I caffè in fondo alla loro colonna escono, le colonne scendono, e magari ne arriva un altro.
+  async deliver() {
+    for (let cups; (cups = serveCups(this.grid)).length;) {
+      this.serve(cups);
+      await this.tick(wait(260));
+      for (const { x } of cups) this.tiles.delete(x.id);
+      await this.gravity();
+      await this.tick(wait(280));
+    }
   }
 
   async gravity() {
@@ -830,6 +870,40 @@ export class Game {
     this.emit();
     await this.tick(nextFrame());
     for (const t of fresh) this.move(t, t.r, t.c);
+  }
+
+  // Caffè arrivati in fondo: scivolano fuori dal tagliere, verso il cliente.
+  serve(cups) {
+    this.helped = true;
+    for (const { x, r, c } of cups) {
+      this.score += CUP_POINTS;
+      this.fx({ kind: 'float', text: '+' + CUP_POINTS, r: r - 0.4, c });
+      Animated.parallel([
+        Animated.timing(x.rv, { toValue: r + 1, duration: 240, useNativeDriver: true }),
+        Animated.timing(x.op, { toValue: 0, duration: 240, useNativeDriver: true }),
+      ]).start();
+    }
+    haptic('success'); sfx('cup');
+    this.react('happy', TALK_MS);
+    const left = countOf(this.grid, CUP);
+    this.say(left ? `Un caffè è arrivato! ${left === 1 ? 'Ne manca uno' : `Ne mancano ${left}`}.` : 'Ah, il caffè! Ci voleva.', { loud: !left });
+    this.emit();
+  }
+
+  // Il gatto è stato disturbato: si scuote; quando ne ha abbastanza si alza e lascia libere le sue caselle.
+  wake(cat) {
+    if (cat.hp > 0) {
+      this.shake(cat);
+      sfx('purr');
+      this.say(cat.hp === 1 ? 'Il gatto ha aperto un occhio: ancora una fila!' : `Il gatto si è mosso! Ancora ${cat.hp} file lì accanto.`);
+      return;
+    }
+    // Un saltello, e giù dal tagliere (con "riduci movimento" svanisce).
+    const to = (v, toValue, duration) => Animated.timing(v, { toValue, duration, useNativeDriver: true });
+    (motion.reduce ? to(cat.op, 0, 300) : Animated.sequence([to(cat.rv, cat.r - 0.45, 150), to(cat.rv, cat.r + 2.8, 260)])).start();
+    setTimeout(() => { this.tiles.delete(cat.id); this.emit(); }, 420);
+    haptic('success'); sfx('meow');
+    this.say('Il gatto se ne va: posto libero!', { loud: true });
   }
 
   async shuffle() {
@@ -844,7 +918,7 @@ export class Game {
   wants(t) { return !!this.lvl.need[t] && (this.got[t] || 0) < this.lvl.need[t]; }
 
   collect(t) {
-    if (t >= COAL) return;
+    if (t >= T.length) return; // non è un ingrediente
     this.got = { ...this.got, [t]: (this.got[t] || 0) + 1 }; // oggetto nuovo: chi lo disegna vede che è cambiato
     if (this.lvl.need[t] && this.got[t] === this.lvl.need[t]) { this.say(`${T[t].n}: perfetto così!`); this.react('happy'); }
   }
@@ -954,9 +1028,10 @@ export class Game {
     await pause(300);
     if (!show.done) {
       const lit = this.grid.flat().filter((x) => x && x.sp).map((x) => keyOf(x.r, x.c));
-      const { beams, blasts, removed } = clearStep(this.grid, new Set(lit), new Map());
+      const { beams, blasts, removed, cat } = clearStep(this.grid, new Set(lit), new Map());
       this.flames(beams, blasts);
       for (const { x } of removed) this.pop(x);
+      if (cat) this.wake(cat);
       haptic('heavy'); sfx(blasts.length ? 'boom' : 'fire');
       this.emit();
       await pause(200);

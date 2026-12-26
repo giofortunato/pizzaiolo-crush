@@ -32,7 +32,7 @@ const until = async (ok, what) => { for (let i = 0; i < 2000; i++) { if (ok()) r
 const { Game } = await import('../src/engine.js');
 const { findMoves, findMove, isMove, plainCell, keyOf } = await import('../src/rules.js');
 const { emptyProgress, sanitize, dailyLevel, patience } = await import('../src/progress.js');
-const { N, COAL, PALA, BOMB, LEVELS, LOGS, PRAISE, BORED, SHOUTS } = await import('../src/data.js');
+const { N, COAL, CUP, CAT, CAT_NAPS, PALA, BOMB, LEVELS, LOGS, PRAISE, BORED, SHOUTS } = await import('../src/data.js');
 const { motion } = await import('../src/motion.js');
 
 function start(progress = {}, open = (g) => g.startLevel(0)) {
@@ -51,6 +51,8 @@ const lay = (g, rows) => { g.tiles.clear(); g.grid = rows.map((row, r) => row.ma
 // Nessuna fila e nessuna mossa: ogni ingrediente è lontano dai suoi simili.
 const flat = () => Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => (c + 2 * r) % 5));
 const win = (g) => { g.got = { ...g.lvl.need }; };
+// Tutto quello che si dice da qui in poi, anche se un'altra frase lo copre subito.
+const listen = (g) => { const said = [], say = g.say; g.say = (text, o) => { said.push(text); say.call(g, text, o); }; return said; };
 
 test('una mossa fatta mentre i pezzi cadono non va persa', async () => {
   const { g } = start();
@@ -168,14 +170,14 @@ async function playDaily(day, n, snapAt = -1) {
 }
 
 test('pizza del giorno: stesse mosse, stessa partita per tutti (anche chiudendo l’app a metà)', async () => {
-  // un giorno con il carbone, per provare anche quello
-  let d = 1;
-  while (!(dailyLevel(`2026-12-${String(d).padStart(2, '0')}`).lvl.coal)) d++;
-  const day = `2026-12-${String(d).padStart(2, '0')}`;
-  const [a, b, c] = await Promise.all([playDaily(day, 9), playDaily(day, 9), playDaily(day, 9, 5)]);
-  assert.ok(a.length > 5);
-  assert.deepEqual(a, b);
-  assert.deepEqual(a, c);
+  // un giorno come prima e uno con il gatto e i caffè, entrambi con il carbone
+  const find = (ok) => { for (let d = 1; ; d++) { const day = new Date(Date.UTC(2026, 11, d)).toISOString().slice(0, 10); if (ok(dailyLevel(day).lvl)) return day; } };
+  for (const day of [find((l) => l.coal && !l.cat && !l.cups), find((l) => l.coal && l.cat && l.cups)]) {
+    const [a, b, c] = await Promise.all([playDaily(day, 9), playDaily(day, 9), playDaily(day, 9, 5)]);
+    assert.ok(a.length > 5);
+    assert.deepEqual(a, b);
+    assert.deepEqual(a, c);
+  }
 });
 
 test('pizza del giorno: in ogni colonna cadono gli stessi ingredienti, qualunque mossa si faccia', () => {
@@ -483,4 +485,125 @@ test('pizzeria: un lavoro spende le stelle, si salva subito e non tocca la parti
   assert.deepEqual(sanitize(saves.at(-1)).works, { clean: true, lights: true });
   g.reset();
   assert.deepEqual(saves.at(-1).works, {});
+});
+
+// ---------- caffè e gatto ----------
+// Una griglia senza file né mosse, con quello che si vuole al suo posto: { 'riga,colonna': tipo }.
+const table = (g, put = {}, base = flat()) => {
+  g.tiles.clear();
+  g.lay(base.map((row, r) => row.map((t, c) => plainCell({ t: put[`${r},${c}`] ?? t, hp: put[`${r},${c}`] === CAT ? CAT_NAPS : 0 }))));
+};
+const NAP = { '6,3': CAT, '6,4': CAT, '7,3': CAT, '7,4': CAT };
+const full = (g) => g.grid.every((row) => row.every(Boolean)) && [...g.tiles.values()].every((t) => g.onBoard(t));
+
+test('gatto: tre file accanto e se ne va, la scacchiera si riempie; intanto il conto si salva con la partita', async () => {
+  let { g, saves } = start({ unlocked: 24 }, (x) => x.startLevel(19));
+  // Una fila di pomodori sopra il gatto, da chiudere scambiando (4,5) e (5,5).
+  const nap = () => { const f = flat(); f[5][3] = f[5][4] = f[4][5] = 0; f[5][5] = 1; f[5][2] = 2; f[5][6] = 3; return f; };
+  table(g, NAP, nap());
+  const cat = g.grid[6][3];
+  assert.equal(g.grid[7][4], cat, 'è una tessera sola');
+  assert.equal(g.tiles.size, 61);
+  let said = listen(g);
+  swipe(g, [[4, 5], [5, 5]]);
+  await until(() => !g.busy, 'prima fila');
+  assert.ok(cat.hp < CAT_NAPS && cat.hp > 0);
+  assert.match(said[0], /gatto si è mosso! Ancora 2 file/);
+  // Si chiude il gioco e si riprende: dorme ancora, ma meno.
+  const saved = sanitize(saves.at(-1));
+  const naps = cat.hp;
+  g = new Game(() => {}, (d) => saves.push(JSON.parse(JSON.stringify(d))));
+  g.load(saved);
+  g.begin();
+  assert.equal(g.grid[6][3].hp, naps);
+  assert.equal(g.grid[6][3], g.grid[7][4]);
+  g.grid[6][3].hp = 1;
+  log.length = 0;
+  table(g, { ...NAP }, nap());
+  g.grid[6][3].hp = 1;
+  const last = g.grid[6][3];
+  said = listen(g);
+  swipe(g, [[4, 5], [5, 5]]);
+  await until(() => !g.busy, 'ultima fila');
+  await sleep(20);
+  assert.ok(log.includes('meow'));
+  assert.match(said[0], /se ne va/);
+  assert.equal(g.tiles.has(last.id), false);
+  assert.equal(g.grid.flat().filter((x) => x.t === CAT).length, 0);
+  assert.ok(full(g));
+  assert.equal(g.tiles.size, 64);
+});
+
+test('gatto: a toccarlo si scuote e basta, e il coltello non si spende', () => {
+  const { g } = start({ unlocked: 24, coins: 5 }, (x) => x.startLevel(19));
+  table(g, NAP);
+  g.tap({ r: 7, c: 4 });
+  assert.match(g.notice, /gatto/);
+  swipe(g, [[5, 3], [6, 3]]);
+  assert.deepEqual([g.busy, g.moves, g.grid[6][3].hp], [false, g.startMoves, CAT_NAPS]);
+  g.tool = 'knife';
+  g.tap({ r: 7, c: 4 });
+  assert.deepEqual([g.tool, g.progress.coins, g.busy], ['knife', 5, false]);
+});
+
+test('caffè: scende quando si toglie quello che ha sotto, dal fondo va al cliente e l’obiettivo cala', async () => {
+  const { g } = start({ unlocked: 20 }, (x) => x.startLevel(15));
+  const f = flat();
+  f[7].splice(0, 4, 0, 0, 1, 0); // scambiando (7,2) e (7,3) si chiude la fila sotto al caffè
+  table(g, { '6,1': CUP }, f);
+  assert.equal(g.goals().find((x) => x.id === 'cups').left, 1);
+  const cup = g.grid[6][1];
+  log.length = 0;
+  swipe(g, [[7, 2], [7, 3]]);
+  await until(() => !g.busy, 'mossa');
+  assert.equal(g.tiles.has(cup.id), false);
+  assert.ok(log.includes('cup'));
+  assert.equal(g.goals().find((x) => x.id === 'cups').left, 0);
+  assert.equal(g.moves, g.startMoves - 1);
+  assert.ok(g.score >= 100 + 30);
+  assert.ok(full(g));
+});
+
+test('caffè: si porta giù a mano una casella alla volta, e costa una mossa', async () => {
+  const { g } = start({ unlocked: 20 }, (x) => x.startLevel(15));
+  table(g, { '5,1': CUP });
+  const cup = g.grid[5][1];
+  swipe(g, [[5, 1], [6, 1]]);
+  await until(() => !g.busy, 'prima casella');
+  assert.deepEqual([g.moves, g.grid[6][1] === cup], [g.startMoves - 1, true]);
+  assert.equal(g.dull, 0, 'al cliente è servita');
+  swipe(g, [[6, 1], [7, 1]]);
+  await until(() => !g.busy, 'ultima casella');
+  assert.equal(g.moves, g.startMoves - 2);
+  assert.equal(g.tiles.has(cup.id), false);
+  assert.equal(g.goals().find((x) => x.id === 'cups').left, 0);
+  assert.ok(full(g));
+  // In su, senza fila, torna indietro.
+  table(g, { '5,1': CUP });
+  swipe(g, [[5, 1], [4, 1]]);
+  await until(() => !g.busy, 'mossa non valida');
+  assert.deepEqual([g.moves, g.grid[5][1].t], [g.startMoves - 2, CUP]);
+});
+
+test('caffè: il coltello non lo toglie, la forchetta prende la riga e lui resta', async () => {
+  const { g } = start({ unlocked: 20, coins: 9 }, (x) => x.startLevel(15));
+  table(g, { '4,1': CUP });
+  g.tool = 'knife';
+  g.tap({ r: 4, c: 1 });
+  assert.deepEqual([g.tool, g.progress.coins, g.busy], ['knife', 9, false]);
+  g.tool = 'fork';
+  g.tap({ r: 4, c: 3 });
+  await until(() => !g.busy, 'forchetta');
+  assert.equal(g.progress.coins, 7);
+  assert.equal(g.grid.flat().filter((x) => x.t === CUP).length, 1);
+});
+
+test('una partita lasciata a metà prima che ci fosse il caffè si finisce com’era', () => {
+  const { g } = start({ unlocked: 24 }, (x) => x.startLevel(15));
+  const old = { ...g.snapshot(), moves: 9, grid: flat().map((row) => row.map((t) => plainCell({ t }))) };
+  const cur = sanitize({ ...emptyProgress(), unlocked: 24, current: JSON.parse(JSON.stringify(old)) }).current;
+  g.resume(cur);
+  g.begin();
+  assert.deepEqual([g.moves, g.tiles.size], [9, 64]);
+  assert.equal(g.goals().find((x) => x.id === 'cups').left, 0, 'niente caffè da portare: non c’erano');
 });

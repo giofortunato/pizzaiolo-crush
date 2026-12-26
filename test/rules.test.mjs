@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { N, PALA, BOMB, DOUGH, COAL, LEVELS, T, levelFor } from '../src/data.js';
+import { N, PALA, BOMB, DOUGH, COAL, CUP, CAT, CAT_NAPS, LEVELS, RUSH, T, levelFor } from '../src/data.js';
 import {
   keyOf, findMatches, findMove, findMoves, planSpecials, clearStep, collapse,
   newBoard, reshuffle, starsFor, validGrid, commonType, canMove, comboClear, swapCells,
   spreadCoal, goalsOf, goalsDone, countMade, isMove, moveValue, usefulMove, plainCell, around, BLAST,
+  isCarry, cupsHigh, serveCups, countOf,
 } from '../src/rules.js';
 
-// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala, B = Bomba,
+// Griglia da 8 righe di testo. Cifre = ingredienti, D = impasto crudo, K = carbone, P = Pala, B = Bomba, C = caffè, G = gatto,
 // lettere minuscole a-e = ingredienti 0-4 bloccati, '.' = riempitivo che non fa mai fila.
 function board(rows) {
   let filler = 0;
@@ -16,6 +17,8 @@ function board(rows) {
     if (ch === 'K') return { t: COAL, sp: null, hp: 1, lock: false };
     if (ch === 'P') return { t: PALA, sp: 'pala', hp: 0, lock: false };
     if (ch === 'B') return { t: BOMB, sp: 'bomb', hp: 0, lock: false };
+    if (ch === 'C') return { t: CUP, sp: null, hp: 0, lock: false };
+    if (ch === 'G') return { t: CAT, sp: null, hp: CAT_NAPS, lock: false };
     if (ch >= 'a' && ch <= 'e') return { t: ch.charCodeAt(0) - 97, sp: null, hp: 0, lock: true };
     if (ch === '.') return { t: 10 + ((r * 2 + c + Math.floor(c / 2) + filler) % 5), sp: null, hp: 0, lock: false };
     return { t: +ch, sp: null, hp: 0, lock: false };
@@ -23,6 +26,7 @@ function board(rows) {
 }
 const EMPTY = ['', '', '', '', '', '', '', ''];
 const rows = (o) => EMPTY.map((_, i) => o[i] || '');
+const BED = { 6: '...GG', 7: '...GG' }; // dove dorme il gatto
 const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 test('il riempitivo dei test non crea file né mosse', () => {
@@ -312,8 +316,11 @@ test('newBoard: niente file pronte, almeno una mossa, ostacoli giusti', () => {
       assert.equal(flat.filter((x) => x.t === DOUGH).length, lvl.dough || 0);
       assert.equal(flat.filter((x) => x.t === COAL).length, lvl.coal || 0);
       assert.equal(flat.filter((x) => x.lock).length, lvl.locks || 0);
-      assert.ok(flat.every((x) => x.t === DOUGH || x.t === COAL || lvl.types.includes(x.t)));
+      assert.equal(flat.filter((x) => x.t === CAT).length, lvl.cat ? 4 : 0);
+      assert.ok(flat.every((x) => [DOUGH, COAL, CUP, CAT].includes(x.t) || lvl.types.includes(x.t)));
+      assert.ok(flat.every((x) => !x.lock || lvl.types.includes(x.t)), 'il lucchetto sta solo sugli ingredienti');
       assert.ok(g.slice(0, 3).flat().every((x) => x.t !== DOUGH));
+      assert.deepEqual([countOf(g, CUP), g[0].filter((x) => x.t === CUP).length], [lvl.cups || 0, lvl.cups || 0], 'i caffè partono in cima');
     }
   }
 });
@@ -471,4 +478,155 @@ test('usefulMove: suggerisce una mossa che serve al cliente, non la prima che ca
   assert.deepEqual(usefulMove(g, lvl, {}, {}, { best: true }), [[5, 2], [5, 3]]);
   assert.deepEqual(usefulMove(g, lvl, { 0: 10 }, {}, { rnd: () => 0 }), [[0, 2], [0, 3]], 'se nessuna serve, una valida');
   assert.equal(usefulMove(board(EMPTY), lvl, {}, {}), null);
+});
+
+// ---------- caffè ----------
+test('caffè: non fa fila e non lo porta via niente, nemmeno due Pale', () => {
+  assert.equal(findMatches(board(rows({ 0: 'CCC', 1: 'CC' }))).length, 0);
+  const g = board(rows({ 0: 'PP', 4: '..C', 7: '.....G' }));
+  g[7][5] = board(EMPTY)[7][5];
+  clearStep(g, new Set(combo(g, 0, 0, 0, 1).keys));
+  assert.deepEqual(g.flat().filter(Boolean).map((x) => x.t), [CUP]);
+  const near = board(rows({ 3: '...C', 4: '...B' }));
+  assert.equal(clearStep(near, new Set([keyOf(4, 3)])).removed.length, 20);
+  assert.equal(near[3][3].t, CUP);
+});
+
+test('caffè: si scambia se nasce una fila, e verso il basso sempre', () => {
+  const g = board(rows({ 2: '...C', 3: '00.0', 5: '.C', 6: '.D' }));
+  assert.equal(isMove(g, 2, 3, 3, 3), true, 'giù di una casella');
+  assert.equal(isMove(g, 3, 3, 2, 3), true, 'è lo stesso scambio');
+  assert.equal(isCarry(g, 2, 3, 1, 3), false);
+  assert.equal(isMove(g, 2, 3, 1, 3), false, 'in su no');
+  assert.equal(isMove(g, 2, 3, 2, 4), false, 'di lato solo se nasce una fila');
+  assert.equal(isMove(g, 5, 1, 6, 1), false, 'sotto c’è l’impasto');
+  const row = board(rows({ 3: '00C', 4: '..0' }));
+  assert.equal(isMove(row, 3, 2, 4, 2), true);
+  assert.equal(isMove(board(rows({ 2: '..0', 3: '00C' })), 3, 2, 2, 2), true, 'in su se l’ingrediente che scende chiude una fila');
+  assert.equal(isMove(board(rows({ 2: 'C', 3: 'a' })), 2, 0, 3, 0), false, 'sotto c’è un lucchetto');
+  assert.equal(isMove(board(rows({ 2: 'C', 3: 'C' })), 2, 0, 3, 0), false, 'due caffè');
+});
+
+test('caffè da portare giù: se non resta altro la scacchiera è ferma, e si rimescola', () => {
+  const g = board(rows({ 2: '...C' }));
+  assert.deepEqual(findMoves(g), [[[2, 3], [3, 3]]]);
+  assert.equal(findMove(g), null);
+  assert.equal(findMoves(g, true).length, 0);
+});
+
+test('caffè: con la Pala conta l’ingrediente che serve di più, e il caffè resta', () => {
+  const g = board(rows({ 0: 'PC', 3: '2', 5: '2.2' })), a = g[0][0], b = g[0][1];
+  swapCells(g, 0, 0, 0, 1);
+  const res = comboClear(g, a, b, (t) => t === 2);
+  assert.equal(res.kind, 'type');
+  const { removed } = clearStep(g, new Set(res.keys));
+  assert.deepEqual(removed.map(({ x }) => x.t).sort((x, y) => x - y), [2, 2, 2, PALA]);
+  assert.equal(g[0][0].t, CUP);
+});
+
+test('caffè: arriva in fondo e se ne va; sopra il gatto aspetta', () => {
+  const g = board(rows({ 5: '...C', 6: '...GGC', 7: 'C..GGC' }));
+  assert.deepEqual(serveCups(g).map(({ r, c }) => [r, c]), [[7, 0], [7, 5]]);
+  assert.equal(g[7][5], null);
+  assert.equal(g[5][3].t, CUP, 'sotto c’è il gatto');
+  // Quello sopra scende di una casella e tocca a lui.
+  collapse(g);
+  assert.deepEqual(serveCups(g).map(({ r, c }) => [r, c]), [[7, 5]]);
+  assert.deepEqual(serveCups(g), []);
+});
+
+test('caffè: quanta strada manca, contando anche il gatto', () => {
+  assert.equal(cupsHigh(board(EMPTY)), 0);
+  assert.equal(cupsHigh(board(rows({ 0: 'C', 7: '.C' }))), 7);
+  assert.equal(cupsHigh(board(rows({ ...BED, 0: '..C', 5: '....C' }))), 7 + 2);
+});
+
+test('caffè: conta come obiettivo finché ce n’è uno sulla scacchiera', () => {
+  const lvl = { need: { 0: 3 }, cups: 2 }, g = board(rows({ 0: 'C' }));
+  assert.deepEqual(goalsOf(lvl, { 0: 3 }, {}, g).map((x) => [x.id, x.icon, x.need, x.left]), [['i0', 0, 3, 0], ['cups', 'coffee', 2, 1]]);
+  g[0][0] = null;
+  assert.equal(goalsDone(goalsOf(lvl, { 0: 3 }, {}, g)), true);
+});
+
+test('suggerimenti: vale togliere quello che il caffè ha sotto, portarlo giù e disturbare il gatto', () => {
+  const lvl = { need: {} };
+  assert.equal(moveValue(board(rows({ 4: '..C', 5: '22', 6: '..2' })), [[5, 2], [6, 2]], lvl), 1, 'scende di una casella');
+  assert.equal(moveValue(board(rows({ 4: '..C' })), [[4, 2], [5, 2]], lvl), 1);
+  assert.equal(moveValue(board(rows({ 6: '..C' })), [[6, 2], [7, 2]], lvl), 1, 'l’ultima casella');
+  assert.equal(moveValue(board(rows({ 3: '..0', 4: '00C' })), [[4, 2], [3, 2]], lvl), 0, 'sale di una e poi riscende: non serve a niente');
+  const nap = board(rows({ ...BED, 5: '.00.0' }));
+  assert.equal(moveValue(nap, [[5, 3], [5, 4]], lvl), 2);
+});
+
+// ---------- gatto ----------
+test('gatto: una fila accanto lo disturba, una volta sola per colpo; alla terza libera le caselle', () => {
+  const g = board(rows({ ...BED, 5: '..0000' }));
+  const row = new Set([2, 3, 4, 5].map((c) => keyOf(5, c)));
+  const first = clearStep(g, new Set(row));
+  assert.equal(first.cat.hp, CAT_NAPS - 1, 'due caselle lo toccano, ma il colpo è uno');
+  assert.deepEqual(new Set([g[6][3], g[6][4], g[7][3], g[7][4]].map((x) => x.hp)), new Set([CAT_NAPS - 1]));
+  assert.equal(first.removed.length, 4, 'il gatto non si raccoglie');
+  const refill = () => { const f = board(EMPTY); for (const { r, c } of collapse(g).holes) g[r][c] = f[r][c]; };
+  refill();
+  assert.equal(g[6][3].t, CAT, 'non cade e non si sposta');
+  assert.equal(clearStep(g, new Set(row)).cat.hp, 1);
+  refill();
+  assert.equal(clearStep(g, new Set(row)).cat.hp, 0);
+  assert.deepEqual([g[6][3], g[6][4], g[7][3], g[7][4]], [null, null, null, null]);
+  assert.equal(collapse(g).holes.length, 4 + 4);
+});
+
+test('gatto: in partita è uno solo su quattro caselle, e si conta lo stesso una volta', () => {
+  const g = board(rows(BED)), cat = g[6][3];
+  g[6][4] = g[7][3] = g[7][4] = cat;
+  assert.equal(clearStep(g, new Set([keyOf(5, 3), keyOf(6, 2), keyOf(7, 5)])).cat, cat);
+  assert.equal(cat.hp, CAT_NAPS - 1);
+});
+
+test('gatto: lo sentono Forno e Bomba che gli arrivano addosso, non una fila in diagonale', () => {
+  const far = board(rows({ ...BED, 5: '000' }));
+  assert.equal(clearStep(far, new Set([0, 1, 2].map((c) => keyOf(5, c)))).cat, null);
+  const fire = board(rows(BED)); fire[2][4].sp = 'fire';
+  assert.equal(clearStep(fire, new Set([keyOf(2, 4)])).cat.hp, CAT_NAPS - 1);
+  const bomb = board(rows({ ...BED, 5: '.....B' }));
+  assert.equal(clearStep(bomb, new Set([keyOf(5, 5)])).cat.hp, CAT_NAPS - 1);
+  assert.equal(canMove(bomb[6][3]), false);
+  assert.equal(findMoves(board(rows(BED))).length, 0);
+});
+
+test('gatto e caffè: il carbone non li brucia, la rimescolata li lascia dove sono', () => {
+  const g = board(rows({ ...BED, 5: '...K', 4: '...C' }));
+  g[5][2].lock = g[5][4].lock = true;
+  assert.equal(spreadCoal(g, rng(3)), null);
+  const d = board(rows({ ...BED, 0: '...C' })), r = rng(9), types = [0, 1, 2, 3, 4, 5];
+  assert.equal(reshuffle(d, () => types[Math.floor(r() * 6)]), true);
+  assert.equal(d[0][3].t, CUP);
+  assert.ok(validGrid(d));
+  assert.ok(findMove(d));
+});
+
+test('validGrid: il gatto solo al suo posto e intero, il caffè dove capita', () => {
+  const ok = (g) => validGrid(JSON.parse(JSON.stringify(g)));
+  const full = () => board(rows({ ...BED, 0: '...C' }));
+  assert.equal(ok(full()), true);
+  assert.equal(ok(full().map((row) => row.map(plainCell))), true);
+  const wrong = [
+    (g) => { g[3][3].t = 94; }, // un numero che non è niente
+    (g) => { g[7][4] = board(EMPTY)[7][4]; }, // gatto a metà
+    (g) => { g[7][4].hp = 1; },
+    (g) => { for (const row of g) for (const x of row) if (x.t === CAT) x.hp = 0; },
+    (g) => { g[2][2] = { ...g[6][3] }; g[7][4] = board(EMPTY)[7][4]; }, // un pezzo altrove
+  ];
+  wrong.forEach((f, i) => { const g = full(); f(g); assert.equal(ok(g), false, `caso ${i + 1}`); });
+});
+
+test('ordini: il caffè arriva al sedicesimo e il gatto al ventesimo, da soli; mai nell’Ora di punta', () => {
+  const first = (k) => LEVELS.findIndex((l) => l[k]), alone = (i, k) => ['locks', 'dough', 'coal', 'cat', 'cups', 'make'].filter((x) => LEVELS[i][x]).join() === k;
+  assert.deepEqual([first('cups'), first('cat')], [15, 19]);
+  assert.ok(alone(15, 'cups') && alone(19, 'cat'), 'una novità si impara senza altro attorno');
+  assert.ok(!RUSH.cups && !RUSH.cat);
+  for (const l of LEVELS) {
+    assert.ok(goalsOf(l, {}, {}, board(EMPTY)).length <= 6, `${l.pizza}: troppi obiettivi per una riga sola`);
+    assert.ok(!l.cook || l.dough, `${l.pizza}: non c'è impasto da cuocere`);
+  }
 });

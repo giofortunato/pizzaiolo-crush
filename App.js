@@ -6,7 +6,7 @@ import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { Nunito_600SemiBold, Nunito_600SemiBold_Italic, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { Game } from './src/engine';
-import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS, levelFor } from './src/data';
+import { TOOLS, LOGS, RUSH_SECONDS, COAL_TURNS, CAT_NAPS, levelFor } from './src/data';
 import { C, F, G } from './src/theme';
 import { Text, TextMax } from './src/Text';
 import Board, { INSET_X, INSET_Y, cellFor } from './src/Board';
@@ -444,10 +444,11 @@ function GameScreen({ game, onMap, onMini, onPlace, settings }) {
 
 function GameModal({ game, onMap, onMini, onPlace, settings }) {
   const layout = useLayout(), insets = useSafeAreaInsets(), [styles, k] = useSheet();
-  const { lvl, modal } = game, pad = (layout.short ? 16 : 22) * k, face = (layout.short ? 56 : 84) * k;
+  const { lvl, modal } = game, { make = {} } = lvl, pad = (layout.short ? 16 : 22) * k, face = (layout.short ? 56 : 84) * k;
   const [shared, setShared] = useState(false);
   const [sure, setSure] = useState(false);
-  let body;
+  const [room, setRoom] = useState(0), [tall, setTall] = useState(0); // quanto spazio c'è e quanto ne serve, vedi `foot`
+  let body, foot = null; // `foot`: i pulsanti che restano in fondo alla finestra mentre il resto scorre
   const toMap = (
     <Pressable onPress={onMap} style={styles.reset} hitSlop={8} accessibilityRole="button">
       <Text style={styles.resetT}>Torna agli ordini</Text>
@@ -519,23 +520,27 @@ function GameModal({ game, onMap, onMini, onPlace, settings }) {
             <Help icon="burst">Scambia tra loro <Text style={styles.strong}>due speciali</Text> (Forni, Bombe o Pale) per un effetto doppio.</Help>
           </View>
         )}
-        {lvl.make ? (
+        {(lvl.make || lvl.cups) ? (
           <View style={styles.help}>
-            {lvl.make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.fire, 'Forno', 'Forni')}</Text>: fai 4 in fila.</Help> : null}
-            {lvl.make.bomb ? <Help icon="bomb">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.bomb, 'Bomba', 'Bombe')}</Text>: fai un quadrato di 4.</Help> : null}
-            {lvl.make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{qty(lvl.make.pala, 'Pala', 'Pale')}</Text>: fai 5 in fila, o a L/T.</Help> : null}
+            {lvl.cups ? <Help icon="coffee">Vuole anche <Text style={styles.strong}>{lvl.cups > 1 ? `${lvl.cups} caffè` : 'un caffè'}</Text>: {lvl.cups > 1 ? 'portali giù fino in fondo. Togli quello che hanno sotto, o trascinali.' : 'portalo giù fino in fondo. Togli quello che ha sotto, o trascinalo.'}</Help> : null}
+            {make.fire ? <Help icon="fire">Il cliente vuole vedere <Text style={styles.strong}>{qty(make.fire, 'Forno', 'Forni')}</Text>: fai 4 in fila.</Help> : null}
+            {make.bomb ? <Help icon="bomb">Il cliente vuole vedere <Text style={styles.strong}>{qty(make.bomb, 'Bomba', 'Bombe')}</Text>: fai un quadrato di 4.</Help> : null}
+            {make.pala ? <Help icon="pala">Il cliente vuole vedere <Text style={styles.strong}>{qty(make.pala, 'Pala', 'Pale')}</Text>: fai 5 in fila, o a L/T.</Help> : null}
           </View>
         ) : null}
-        {(lvl.locks || lvl.dough || lvl.coal) ? (
+        {(lvl.cat || lvl.locks || lvl.dough || lvl.coal) ? (
           <View style={styles.help}>
+            {lvl.cat ? <Help icon="cat"><Text style={styles.strong}>Gatto</Text>: dorme su quattro caselle. Fai {CAT_NAPS} file lì accanto e se ne va.</Help> : null}
             {lvl.locks ? <Help icon="lock"><Text style={styles.strong}>Bloccati</Text> ({lvl.locks}): non si spostano. Mettili in fila con gli altri per liberarli.</Help> : null}
             {lvl.dough ? <Help icon="dough"><Text style={styles.strong}>Impasto crudo</Text> ({lvl.dough}): non si sposta. Fai due file lì accanto per cuocerlo.{lvl.cook ? ' Stavolta va cotto tutto!' : ''}</Help> : null}
             {lvl.coal ? <Help icon="coal"><Text style={styles.strong}>Carbone</Text> ({lvl.coal}): una fila lì accanto lo toglie. Se per {COAL_TURNS} mosse non ne togli, si allarga.</Help> : null}
           </View>
         ) : null}
-        {game.parked && game.mode !== 'rush' && (
-          <Text style={[styles.small, styles.warn]}>Hai lasciato a metà “{parkedName(game.parked)}”: se inforni questa, quella partita si perde.</Text>
-        )}
+      </>
+    );
+    foot = (
+      <>
+        {game.parked && <Text style={[styles.small, styles.warn]}>Hai lasciato a metà “{parkedName(game.parked)}”: se inforni questa, quella partita si perde.</Text>}
         <View style={styles.btns}><Btn size="l" label="Inforna!" onPress={() => game.begin()} /></View>
         {toMap}
       </>
@@ -665,9 +670,13 @@ function GameModal({ game, onMap, onMini, onPlace, settings }) {
     <Animated.View style={[styles.overlay, { opacity: v, paddingTop: 18 + insets.top, paddingBottom: 18 + insets.bottom }]}>
       <Animated.View style={[styles.card, { maxWidth: layout.cardMax, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>
         {/* Sui telefoni piccoli una finestra lunga (ordini con tanti ostacoli) scorre invece di uscire dallo schermo. */}
-        <ScrollView style={styles.cardScroll} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: pad }} bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.cardScroll} contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: foot ? 2 : pad }} bounces={false} showsVerticalScrollIndicator={false}
+          onLayout={(e) => setRoom(e.nativeEvent.layout.height)} onContentSizeChange={(_, h) => setTall(h)}
+        >
           {body}
         </ScrollView>
+        {foot && <View style={[{ paddingHorizontal: pad, paddingBottom: pad }, tall > room + 1 && styles.footCut]}>{foot}</View>}
       </Animated.View>
     </Animated.View>
   );
@@ -760,13 +769,14 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,9,4,.7)', alignItems: 'center', justifyContent: 'center', padding: 18 },
   card: { backgroundColor: C.cream, backgroundImage: G.paper, borderRadius: 24, width: '100%', maxWidth: 360, maxHeight: '100%', overflow: 'hidden', borderBottomWidth: 6, borderBottomColor: '#cdb185' },
   cardScroll: { flexGrow: 0 },
+  footCut: { boxShadow: '0 -5px 7px -3px rgba(59,36,23,.28)' }, // c'è altro testo sotto
   h2: { color: C.wood, fontFamily: F.display, fontSize: 25, textAlign: 'center', marginVertical: 4, lineHeight: 29 },
   p: { color: C.wood, fontFamily: F.body, fontSize: 15.5, textAlign: 'center', marginVertical: 4 },
   quote: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 15, textAlign: 'center', marginVertical: 4, opacity: 0.88 },
   thanks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginVertical: 2 },
   thanksT: { flexShrink: 1, textAlign: 'left' },
   small: { color: C.wood, fontFamily: F.body, fontSize: 13, textAlign: 'center', opacity: 0.78, marginTop: 2 },
-  warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold },
+  warn: { color: C.tomatoDark, opacity: 1, fontFamily: F.bodyBold, marginTop: 9 },
   gift: { color: C.basilDark, opacity: 1, fontFamily: F.bodyBold },
   strong: { fontFamily: F.bodyBold },
   list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginVertical: 8 },

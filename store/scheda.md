@@ -47,6 +47,9 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 > 30 ORDINI, E POI SI RICOMINCIA PIÙ DIFFICILE
 > Ingredienti sotto chiave, impasto da cuocere, carbone che si allarga se non lo togli: ogni ordine ha la sua sfida. Fino a 3 stelle per pizza, e un nuovo giro più difficile quando li hai serviti tutti.
 >
+> OCCHIO AL GATTO
+> Dorme sul tagliere, occupa quattro caselle e non si sposta per nessuno. Fai tre file lì accanto: apre un occhio, salta giù e ti lascia il posto. E se il cliente vuole anche un caffè, portalo fino in fondo al tagliere prima di finire le mosse.
+>
 > RIMETTI A NUOVO LA PIZZERIA
 > Nonno Gennaro ti affida il suo vecchio locale. Con le stelle degli ordini riaccendi il forno, apparecchi i tavoli, rifai il banco di marmo, fino all'insegna: dodici lavori, e a ogni lavoro la sala cambia davanti ai tuoi occhi.
 >
@@ -92,7 +95,7 @@ Sono già nel gioco, in fondo alla schermata Ordini, e nel README. Le tracce Pix
 
 ## Immagini
 
-Gli screenshot sono in `store/screenshot/`, sette per misura e già numerati nell'ordine in cui caricarli (titolo, gioco, pizzeria con i lavori a metà, pizzeria finita, ordini, cliente, pizza servita):
+Gli screenshot sono in `store/screenshot/`, sette per misura e già numerati nell'ordine in cui caricarli (titolo, gioco con il gatto e il caffè, pizzeria con i lavori a metà, pizzeria finita, ordini, cliente che vuole anche un caffè, pizza servita):
 - iPhone 6,3", obbligatoria su App Store Connect ("display medio"), file `iphone63-*`: 1206×2622
 - iPhone 6,9", facoltativa ("display grande"), file `iphone-*`: 1320×2868
 - iPad 13", obbligatoria: 2064×2752

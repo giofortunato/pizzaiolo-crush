@@ -43,7 +43,7 @@ Chi prova l'app da TestFlight o da Google Play riceve gli aggiornamenti del ramo
 
 ## Musica
 
-Sulla schermata iniziale e nella schermata Ordini suona la musica del menu; in partita parte quella della pizza
+Sulla schermata iniziale, negli Ordini e nella pizzeria da rimettere a nuovo suona la musica del menu; in partita parte quella della pizza
 quando inforni e si ferma a pizza finita. È accesa di serie. Effetti, musica e vibrazione si spengono ognuno per conto
 suo, dalle impostazioni della schermata Ordini o dalla pausa; l'altoparlante in partita zittisce tutto e poi riaccende
 quello che era acceso.
@@ -91,10 +91,11 @@ I file sono in `assets/sounds/music/`, compressi con `afconvert -f m4af -d aac -
 
 Tutte le immagini in `assets/art` nascono dal codice, senza materiale di altri: i disegni piatti sono in
 `scripts/art/drawings` (SVG, griglia 100×100) e uno script ci aggiunge luce, ombre e contorno; mattoni, marmo, legno,
-riggiole, forno, fiamme e pizza sono disegnati in `scripts/art/lib`.
+riggiole, forno, fiamme e pizza sono disegnati in `scripts/art/lib`. Lì, in `room.js`, c'è anche la pizzeria di Nonno Gennaro:
+ogni pezzo due volte, malridotto e nuovo.
 
 ```bash
-npm run art              # rifà tutte le immagini (circa 10 secondi) e l'elenco src/art.js
+npm run art              # rifà tutte le immagini (circa 15 secondi) e l'elenco src/art.js
 npm run art -- basil     # solo quelle che hanno "basil" nel nome, per provare
 npm run art -- web       # nessuna: rifà soltanto i file per il browser
 ```
@@ -114,16 +115,20 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 |---|---|
 | `App.js` | Avvio, passaggio Ordini ↔ partita, schermata di gioco e finestre (inizio, ripresa, vittoria, sconfitta) |
 | `src/Title.js` | Schermata iniziale: gioca o continua, pizza del giorno |
-| `src/Map.js` | Schermata Ordini (la "mappa"): ordini con stelle e record, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
+| `src/Map.js` | Schermata Ordini (la "mappa"): ordini con stelle e record, pizzeria, pizza del giorno, ora di punta, gettoni, impostazioni, statistiche |
 | `src/Settings.js` | Interruttori di effetti, musica e vibrazione (schermata Ordini e pausa) |
 | `src/Book.js` | Ricettario: pizze servite (disegnate, con stelle e record) e traguardi |
+| `src/Place.js` | Schermata "La pizzeria": le stelle pagano i lavori, uno dopo l'altro; Nonno Gennaro li chiede e li commenta |
+| `src/Room.js` | La stanza, pezzo per pezzo (vecchio e nuovo), con forno acceso e clienti ai tavoli; stelle, polvere e coriandoli di un lavoro |
+| `src/works.js` | I lavori: quante stelle costano e cosa dice Nonno Gennaro. **Qui se ne aggiungono altri** (disegni in `scripts/art/lib/room.js`, posti in `src/Room.js`) |
+| `src/Face.js` | Il ritratto di chi parla e le piccole animazioni condivise (balzo, comparsa, battito di ciglia) |
 | `src/minigames.js` | Regole dei mini giochi: giri, punteggio, stelle, quando parte il bonus |
 | `src/MiniGame.js` | Schermata dei mini giochi, forno e comanda, giro veloce del campanello |
 | `src/MiniPlays.js` | Prendi al volo e fai girare la pizza |
 | `src/spots.js` | Dove vanno gli ingredienti sulla pizza disegnata (partita e ricettario) |
 | `src/engine.js` | Il gioco in movimento: stato della partita, modalità, attrezzi, animazioni, salvataggio |
 | `src/rules.js` | Regole pure, senza React: file, mosse valide, tessere speciali, ostacoli, gravità |
-| `src/progress.js` | Progressi (stelle, record, gettoni, statistiche, serie giornaliera) e controllo dei salvataggi |
+| `src/progress.js` | Progressi (stelle, record, gettoni, lavori in pizzeria, statistiche, serie giornaliera) e controllo dei salvataggi |
 | `src/sound.js`, `src/haptic.js`, `src/motion.js` | Effetti e musica, vibrazione, "riduci movimento" |
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
 | `src/layout.js`, `src/sheet.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet, con tutto più grande sull'iPad; testo che segue la dimensione scelta sul telefono, con un massimo |
@@ -173,7 +178,11 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse e non
   fanno allargare il carbone:
   Coltello (1) toglie un ingrediente, Forchetta (2) una riga, Legna (3) dà 5 mosse quando il cliente sta per andarsene.
-- **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (14, in `TROPHIES` di
+- **La pizzeria di Nonno Gennaro** (dal primo ordine servito): le stelle degli ordini pagano 12 lavori in ordine fisso, dalle pulizie
+  all'insegna, 58 stelle in tutto (`WORKS` in `src/works.js`). Spenderle non le toglie dagli ordini: si conta solo quante ne sono già
+  servite. Ci si va dalla schermata Ordini, dove la comanda diventa dorata quando le stelle bastano, o dalla finestra di vittoria.
+  Giocando con attenzione si finisce verso l'ordine 22.
+- **Ricettario** (dalla schermata Ordini): le pizze servite, con cliente, stelle e record. **Traguardi** (15, in `TROPHIES` di
   `src/progress.js`): ognuno dà gettoni una volta sola, e si vedono a fine partita quando li raggiungi.
 - **Cliente paziente**: dopo 3 sconfitte di fila sullo stesso ordine regala 3 mosse, dopo 6 ne regala 5. Come quelle della
   Legna non contano per stelle e bonus, e servito l'ordine si riparte da zero (`PATIENCE` in `src/progress.js`).
@@ -203,6 +212,7 @@ a ~55% (12), ~30% (20), ~20% (25-29) e ~10% per la Pizza dello Chef, che chiude 
 
 ## Prossimi passi possibili
 
+- Un secondo locale da rimettere a nuovo: finita la pizzeria, le stelle in più non servono
 - Classifica della pizza del giorno per città (serve un backend)
 - Ostacolo fisso sulla scacchiera ("cella bruciata"): richiede una gravità diversa
 - Altri obiettivi (cliente allergico, punteggio minimo)

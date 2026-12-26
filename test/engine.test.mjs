@@ -461,3 +461,26 @@ test('tornando a una partita lasciata a metà riparte la sua musica', () => {
   g.enter();
   assert.deepEqual(log, ['musica ' + LEVELS[0].mood]);
 });
+
+test('pizzeria: un lavoro spende le stelle, si salva subito e non tocca la partita lasciata a metà', async () => {
+  const { g, saves } = start({ unlocked: 2, stars: { 0: 3, 1: 1 } }, (x) => x.startLevel(2));
+  const m = findMoves(g.grid)[0];
+  swipe(g, m);
+  await until(() => !g.busy, 'mossa finita');
+  const grid = cells(g), moves = g.moves;
+  g.leave();
+  const res = g.renovate();
+  assert.equal(res.work.id, 'clean');
+  assert.deepEqual(res.trophies, []);
+  const last = saves.at(-1);
+  assert.deepEqual(last.works, { clean: true });
+  assert.equal(last.current.moves, moves);
+  assert.deepEqual(last.current.grid.map((row) => row.map((x) => x.t)), grid);
+  assert.equal(g.renovate().work.id, 'lights');
+  const n = saves.length;
+  assert.equal(g.renovate(), null, 'resta una stella: il forno ne vuole tre');
+  assert.equal(saves.length, n, 'niente da salvare');
+  assert.deepEqual(sanitize(saves.at(-1)).works, { clean: true, lights: true });
+  g.reset();
+  assert.deepEqual(saves.at(-1).works, {});
+});

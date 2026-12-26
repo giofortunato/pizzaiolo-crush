@@ -15,7 +15,7 @@ const loop = (v, ms, delay = 0, easing = Easing.inOut(Easing.quad)) => Animated.
 ]));
 
 // Una fiamma: due disegni che si danno il cambio mentre si allunga e si accorcia restando attaccata alla brace.
-function Flame({ a, b, x, w, h, ms, k }) {
+export function Flame({ a, b, x, w, h, ms, k }) {
   const v = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (motion.reduce) return;
@@ -34,7 +34,7 @@ function Flame({ a, b, x, w, h, ms, k }) {
 }
 
 // Una favilla: parte dalla brace, sale ondeggiando e si spegne.
-function Spark({ x, size, ms, delay, k }) {
+export function Spark({ x, size, ms, delay, k }) {
   const v = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     const l = Animated.loop(Animated.sequence([

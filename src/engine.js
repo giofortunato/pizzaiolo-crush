@@ -8,7 +8,7 @@ import {
 import { pizzaSpots } from './spots';
 import {
   emptyProgress, recordWin, recordDaily, recordRush, recordMini, recordLoss, patience, checkTrophies,
-  dailyLevel, dailyLuck, dailyStreak, dayKey, seeded,
+  dailyLevel, dailyLuck, dailyStreak, dayKey, seeded, nextWork, canWork, doWork,
 } from './progress';
 import { bonusMini, quickMoves, BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_ON, MINI_UNLOCK, KINDS } from './minigames';
 import { sfx, playMusic, stopMusic, prepareTrack } from './sound';
@@ -348,6 +348,17 @@ export class Game {
     this.persist();
     this.emit();
     return res;
+  }
+
+  // Fa il prossimo lavoro in pizzeria (vedi works.js), se le stelle bastano. Restituisce { work, trophies }, o null.
+  renovate() {
+    if (!canWork(this.progress)) return null;
+    const work = nextWork(this.progress);
+    this.progress = doWork(this.progress);
+    const trophies = this.trophies();
+    this.persist();
+    this.emit();
+    return { work, trophies };
   }
 
   stat(patch) { this.progress = { ...this.progress, stats: { ...this.progress.stats, ...patch } }; }

@@ -6,7 +6,7 @@
 //
 // Serve Google Chrome (o CHROME=/percorso/del/browser): disegna lui, senza finestra; qui si comprime e si scrive.
 // - scripts/art/drawings/*.svg  disegni piatti con contorno, griglia 100×100: per cambiare un ingrediente si ritocca il suo
-// - scripts/art/lib/*.js        volume, materiali (mattoni, marmo, legno), pizza, fuoco, pezzi speciali
+// - scripts/art/lib/*.js        volume, materiali (mattoni, marmo, legno), pizza, fuoco, pezzi speciali, pizzeria da rimettere a nuovo
 // PNG a tavolozza e JPEG: si vedono ovunque (iPhone, Android, web) e pesano poco.
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
@@ -52,6 +52,16 @@ add('scene/table', 'Materials.wood(393, 852, { light: [120, 73, 43], dark: [84, 
 add('scene/oven', 'Fire.oven({ dpr: 2.5 })', { jpg: 0.82 });
 sprite('scene/majolica', 'Materials.majolica()', 132, '{ alpha: 0 }');
 for (const [id, w, h, seed, tongues] of [['left', 150, 176, 3, 0.85], ['right', 150, 176, 8, 0.85], ['low', 260, 92, 14, 2.4]]) for (const f of [0, 1]) add(`scene/fire-${id}${f}`, `Fire.flame(${w}, ${h}, { seed: ${seed}, t: ${f * 0.45}, tongues: ${tongues}, dpr: 2 })`, { colors: 64 });
+// La pizzeria da rimettere a nuovo (src/Room.js): di ogni pezzo quello malridotto (0) e quello nuovo (1).
+for (const old of [1, 0]) {
+  const room = (name, call, opt) => add(`room/${name}${old ? 0 : 1}`, `Room.${call}(${!!old})`, opt);
+  for (const n of ['wall', 'floor', 'counter']) room(n, n, { jpg: 0.74 });
+  for (const [n, call = n] of [['oven', 'stove'], ['window', 'casement'], ['shelf'], ['lamp'], ['sign'], ['slate'], ['frames'], ['table']]) room(n, call);
+}
+add('room/beam', 'Room.beam()', { jpg: 0.74 });
+add('room/chef', 'Room.chef(LOGO.body)');
+add('room/toss', 'Room.toss(LOGO.pizza)');
+for (const n of ['web', 'junk', 'stool', 'dust', 'lights', 'glow']) add(`room/${n}`, `Room.${n}()`);
 
 // Il browser non riceve queste immagini una per una: oltre cento richieste insieme e il server del sito ne rifiuta una parte
 // (errore 429). Le riceve in pochi file, che ne contengono tante di seguito, nell'ordine in cui servono: su una rete lenta
@@ -61,7 +71,8 @@ const PACKS = {
   titolo: /^scene\/(?!table)|\/calendar$/, // schermata iniziale
   inizio: /^board\/(?!dough|coal|lock|plus)|^pizza\/raw$|\/(tomato|mozzarella|basil|mushroom|olives|knife|fork|coin|fire|bomb|pala)$|^small\/(star|starEmpty|book|lock|timer|dough|coal)$/, // prima partita e Ordini
   disegni: /^(big|small)\//, // gli altri ingredienti e oggetti
-  resto: /./,
+  resto: /^(?!room)/,
+  pizzeria: /./, // la stanza di Nonno Gennaro
 };
 
 const fileOf = (j) => `${j.name}.${j.jpg ? 'jpg' : 'png'}`;
@@ -125,7 +136,11 @@ async function paint(todo) {
   const start = Date.now();
   const draw = {};
   for (const n of DRAWINGS) draw[n] = (await readFile(join(HERE, 'art', 'drawings', `${n}.svg`), 'utf8')).replace(/^\s*<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-  const libs = await Promise.all(['shading', 'materials', 'pizza', 'fire', 'pieces'].map((f) => readFile(join(HERE, 'art', 'lib', f + '.js'), 'utf8')));
+  const libs = await Promise.all(['shading', 'materials', 'pizza', 'fire', 'pieces', 'room'].map((f) => readFile(join(HERE, 'art', 'lib', f + '.js'), 'utf8')));
+  // Per la pizzeria: la mascotte del logo (la pizza che gira e lui) e il carattere dell'insegna.
+  const logo = await readFile(join(HERE, '..', 'assets', 'brand', 'pizzaiolo-logo.svg'), 'utf8'), at = (mark) => { const i = logo.indexOf(mark); if (i < 0) throw new Error(`nel logo manca "${mark}"`); return i; };
+  const LOGO = { pizza: logo.slice(at('<!-- spinning pizza'), at('<!-- coat')), body: logo.slice(at('<!-- coat'), at('</g></g></g>')) };
+  const font = (await readFile(join(HERE, '..', 'node_modules', '@expo-google-fonts', 'lilita-one', '400Regular', 'LilitaOne_400Regular.ttf'))).toString('base64');
   for (const d of new Set(jobs.map((j) => j.name.split('/')[0]))) await mkdir(join(OUT, d), { recursive: true });
   // La compressione gira su altri processori mentre il browser disegna.
   const workers = Array.from({ length: 4 }, () => new Worker(new URL(import.meta.url))), pending = new Map();
@@ -137,7 +152,7 @@ async function paint(todo) {
     const queue = [...todo].sort((a, b) => (b.jpg ? 1 : 0) - (a.jpg ? 1 : 0)), writes = [];
     await Promise.all(Array.from({ length: 4 }, async () => {
       const run = await chrome.page();
-      await run(`${libs.join('\n')}\nwindow.DRAW = ${JSON.stringify(draw)};`);
+      await run(`${libs.join('\n')}\nwindow.DRAW = ${JSON.stringify(draw)}; window.LOGO = ${JSON.stringify(LOGO)};\n(async () => { document.fonts.add(await new FontFace('Lilita One', 'url(data:font/ttf;base64,${font})').load()); })();`);
       for (let j; (j = queue.shift());) {
         const out = await run(`(async () => { const c = await (async () => (${j.code}))(); ${j.jpg
           ? `return { b64: c.toDataURL('image/jpeg', ${j.jpg}).split(',')[1] };`

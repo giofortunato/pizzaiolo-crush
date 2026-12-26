@@ -14,8 +14,8 @@
   const light = (c, k) => { let [h, s, l] = toHsl(c); if (h >= 70 && h < 170) h -= 14 * k; else if (h < 35 || h > 330) h += 8 * k; return fromHsl((h + 360) % 360, Math.min(1, s * 1.08), l + (1 - l) * k * 0.62); };
 
   let uid = 0;
-  // `inner`: contenuto SVG in griglia 100×100. Restituisce altro SVG, con il volume.
-  const sculpt = (inner, { outline = 4.6, cut = 0.17, dark = 0.3, rim = 0.6, soft = 0.5 } = {}) => {
+  // `inner`: contenuto SVG in griglia 100×100 (o più grande: `box` è l'area in cui sta tutto). Restituisce altro SVG, con il volume.
+  const sculpt = (inner, { outline = 4.6, cut = 0.17, dark = 0.3, rim = 0.6, soft = 0.5, box = '-120 -120 340 340' } = {}) => {
     const root = document.createElementNS(NS, 'svg');
     root.setAttribute('viewBox', '0 0 100 100'); root.style.cssText = 'position:absolute;left:0;top:0;width:100px;height:100px'; root.innerHTML = inner; document.body.appendChild(root);
     let defs = '';
@@ -39,9 +39,9 @@
       const m = el.getCTM(), det = m.a * m.d - m.b * m.c, d = Math.max(1.5, size * cut), gx = -d * 0.62 * Math.hypot(m.a, m.b), gy = -d * Math.hypot(m.a, m.b);
       const dx = (m.d * gx - m.c * gy) / det, dy = (m.a * gy - m.b * gx) / det, own = el.getAttribute('transform') || '';
       const moved = (k) => ({ transform: `${own} translate(${(dx * k).toFixed(2)} ${(dy * k).toFixed(2)})`.trim() });
-      const id = 's' + ++uid, area = 'maskUnits="userSpaceOnUse" x="-120" y="-120" width="340" height="340"';
-      const box = tube ? `gradientUnits="userSpaceOnUse" x1="${bb.x}" y1="${bb.y - sw / 2}" x2="${bb.x + bb.width * 0.7}" y2="${bb.y + bb.height + sw / 2}"` : 'x1=".2" y1="0" x2=".75" y2="1"';
-      defs += `<linearGradient id="${id}g" ${box}><stop offset="0" stop-color="${rgb(light(c, soft))}"/><stop offset=".5" stop-color="${rgb(c)}"/><stop offset="1" stop-color="${rgb(shade(c, 0.12))}"/></linearGradient>`
+      const id = 's' + ++uid, [mx, my, mw, mh] = box.split(' '), area = `maskUnits="userSpaceOnUse" x="${mx}" y="${my}" width="${mw}" height="${mh}"`;
+      const run = tube ? `gradientUnits="userSpaceOnUse" x1="${bb.x}" y1="${bb.y - sw / 2}" x2="${bb.x + bb.width * 0.7}" y2="${bb.y + bb.height + sw / 2}"` : 'x1=".2" y1="0" x2=".75" y2="1"';
+      defs += `<linearGradient id="${id}g" ${run}><stop offset="0" stop-color="${rgb(light(c, soft))}"/><stop offset=".5" stop-color="${rgb(c)}"/><stop offset="1" stop-color="${rgb(shade(c, 0.12))}"/></linearGradient>`
         + `<mask id="${id}m" ${area}>${shape('#fff')}${shape('#000', moved(1))}</mask><mask id="${id}h" ${area}>${shape('#fff')}${shape('#000', moved(-0.6))}</mask>`;
       const g = document.createElementNS(NS, 'g');
       if (el.getAttribute('opacity')) g.setAttribute('opacity', el.getAttribute('opacity'));

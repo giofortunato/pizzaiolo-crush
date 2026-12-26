@@ -1,9 +1,9 @@
-import { packs, big, small, board, pizza, scene } from './art.web';
+import { packs, big, small, board, pizza, scene, room } from './art.web';
 
 // Sul web le immagini arrivano in pochi file che le contengono tutte (li prepara scripts/make-art.mjs, e lì c'è il perché):
 // qui si scaricano e a ogni immagine si dà un indirizzo suo.
 const LOGO = require('../assets/brand/pizzaiolo-logo.png');
-const images = [big, small, board, pizza, scene].flatMap((g) => Object.values(g));
+const images = [big, small, board, pizza, scene, room].flatMap((g) => Object.values(g));
 const urls = new Map(), kept = [], waiting = new Set();
 
 // Per Sprite.web.js: l'indirizzo di un'immagine, se è già arrivata, e un avviso quando ne arrivano altre.

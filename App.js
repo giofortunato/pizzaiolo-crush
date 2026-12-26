@@ -14,6 +14,8 @@ import Pizza from './src/Pizza';
 import LevelMap from './src/Map';
 import Settings from './src/Settings';
 import Book from './src/Book';
+import Place from './src/Place';
+import { Face, Pop, useBump } from './src/Face';
 import MiniGame, { QuickMini } from './src/MiniGame';
 import { MINIS } from './src/minigames';
 import Title, { Loading } from './src/Title';
@@ -27,7 +29,7 @@ import { initHaptics, setHaptics } from './src/haptic';
 import { motion } from './src/motion';
 import { useLayout } from './src/layout';
 import { scaled } from './src/sheet';
-import { dailyStreak, dailyDone, untilTomorrow } from './src/progress';
+import { dailyStreak, dailyDone, untilTomorrow, nextWork, canWork, freeStars } from './src/progress';
 import { Icon } from './src/icons';
 import { Avatar } from './src/avatars';
 import { qty, una, laSua, servita, midName } from './src/words';
@@ -84,20 +86,6 @@ function FlyLayer({ effects, layer, board, pizza, onLand }) {
       ))}
     </View>
   );
-}
-
-// Piccolo balzo ogni volta che `value` cambia; `big` lo rende più vistoso.
-function useBump(value, big, enabled = true) {
-  const sc = useState(() => new Animated.Value(1))[0];
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (!enabled || motion.reduce) return;
-    sc.setValue(big ? 1.35 : 1.18);
-    Animated.spring(sc, { toValue: 1, speed: 18, bounciness: 12, useNativeDriver: true }).start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deve scattare solo quando cambia `value`
-  }, [value]);
-  return sc;
 }
 
 // Gli stili di questo file alla misura dello schermo, e di quanto sono ingranditi (serve per le icone).
@@ -166,45 +154,6 @@ function Won({ list }) {
   );
 }
 
-// Il cliente vive l'ordine: un balzo quando parla, saltelli quando esulta, scuote la testa quando si annoia o si
-// preoccupa, e ogni tanto sbatte gli occhi.
-const HOPS = { happy: [1, 0, 0.8, 0, 0.5, 0], wow: [1, 0] }, SHAKES = { bored: [-1, 1, -1, 1, 0], worried: [-0.6, 0.6, -0.6, 0.6, 0] };
-function Face({ face, mood, talking }) {
-  const [styles, k] = useSheet();
-  const sc = useBump(talking, true, !!talking);
-  const hop = useState(() => new Animated.Value(0))[0], shake = useState(() => new Animated.Value(0))[0];
-  useEffect(() => {
-    const steps = HOPS[mood] || SHAKES[mood], v = HOPS[mood] ? hop : shake;
-    if (!steps || motion.reduce) return;
-    const run = Animated.sequence(steps.map((toValue) => Animated.timing(v, { toValue, duration: 120, useNativeDriver: true })));
-    run.start();
-    return () => { run.stop(); v.setValue(0); };
-  }, [mood, hop, shake]);
-  const [shut, setShut] = useState(false);
-  useEffect(() => {
-    if (motion.reduce && !shut) return;
-    const t = setTimeout(() => setShut(!shut), shut ? 130 : 2500 + Math.random() * 3500);
-    return () => clearTimeout(t);
-  }, [shut]);
-  const translateY = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -9 * k] });
-  const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] });
-  return (
-    <Animated.View style={[styles.faceWrap, { transform: [{ translateY }, { rotate }, { scale: sc }] }]}>
-      <Avatar id={face} mood={mood || (shut ? 'blink' : null)} size={48 * k} />
-    </Animated.View>
-  );
-}
-
-// Compare con un balzo, dopo `delay` ms. Per stelle, pizza e finestre.
-function Pop({ delay = 0, style, children }) {
-  const v = useState(() => new Animated.Value(0))[0];
-  useEffect(() => {
-    Animated.spring(v, { toValue: 1, delay, speed: 14, bounciness: 12, useNativeDriver: true }).start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- animazione d'ingresso, una volta sola
-  }, []);
-  return <Animated.View style={[style, { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}>{children}</Animated.View>;
-}
-
 // Carica salvataggio e caratteri, poi mostra la schermata iniziale, la mappa degli ordini o la partita.
 function Root() {
   const [, rerender] = useReducer((x) => x + 1, 0);
@@ -249,7 +198,7 @@ function Root() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!ready || screen === 'title') return false; // dalla schermata iniziale si esce, come nelle altre app
       if (screen === 'map') setScreen('title');
-      else if (screen === 'book') setScreen('map');
+      else if (screen === 'book' || screen === 'place') setScreen('map');
       else if (screen === 'game' && game.back() === 'map') { game.leave(); setScreen('map'); }
       return true;
     });
@@ -288,6 +237,8 @@ function Root() {
   // Mini gioco bonus dopo un ordine; finito, si passa al prossimo ordine.
   const openMini = (kind) => { game.leave(); setMini(kind); setScreen('mini'); };
   const closeMini = () => { stopMusic(); game.next(); setScreen('game'); setMini(null); };
+  // La pizzeria da rimettere a nuovo: dagli ordini, o a fine ordine. Da lì "Gioca" porta al prossimo ordine (o a quello in corso).
+  const openPlace = () => { if (screen === 'game') game.leave(); setScreen('place'); };
   const playing = screen === 'game' && game.lvl;
 
   return (
@@ -309,19 +260,21 @@ function Root() {
           </TextMax.Provider>
         </View>
       ) : playing ? (
-        <GameScreen game={game} onMap={toMap} onMini={openMini} settings={settings} />
+        <GameScreen game={game} onMap={toMap} onMini={openMini} onPlace={openPlace} settings={settings} />
       ) : screen === 'mini' && mini ? (
         <View style={{ flex: 1, width: layout.colW }}><MiniGame key={mini} kind={mini} game={game} onDone={closeMini} /></View>
       ) : screen === 'book' ? (
         <View style={{ flex: 1, width: layout.colW }}><Book game={game} onBack={() => setScreen('map')} layout={layout} /></View>
+      ) : screen === 'place' ? (
+        <View style={{ flex: 1, width: layout.width }}><Place game={game} onBack={() => setScreen('map')} onPlay={() => pick('level', game.inProgress('level') ? game.lvlIdx : game.progress.unlocked)} layout={layout} /></View>
       ) : (
-        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} onBook={() => setScreen('book')} settings={settings} layout={layout} /></View>
+        <View style={{ flex: 1, width: layout.colW }}><LevelMap game={game} onPick={pick} onBook={() => setScreen('book')} onPlace={openPlace} settings={settings} layout={layout} /></View>
       )}
     </SafeAreaView>
   );
 }
 
-function GameScreen({ game, onMap, onMini, settings }) {
+function GameScreen({ game, onMap, onMini, onPlace, settings }) {
   const [layerRef, layerBox, onLayerLayout] = useBox();
   const [boardRef, boardBox, onBoardLayout] = useBox();
   const [pizzaRef, pizzaBox, onPizzaLayout] = useBox();
@@ -482,12 +435,12 @@ function GameScreen({ game, onMap, onMini, settings }) {
 
       {game.modal && (game.modal.type === 'bell'
         ? <QuickMini key={'bell' + game.bells} kind={game.modal.kind} onEnd={(points) => game.bellDone(points)} />
-        : <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} onMini={onMini} settings={settings} />)}
+        : <GameModal key={game.modal.type + game.lvlIdx} game={game} onMap={onMap} onMini={onMini} onPlace={onPlace} settings={settings} />)}
     </>
   );
 }
 
-function GameModal({ game, onMap, onMini, settings }) {
+function GameModal({ game, onMap, onMini, onPlace, settings }) {
   const layout = useLayout(), insets = useSafeAreaInsets(), [styles, k] = useSheet();
   const { lvl, modal } = game, pad = (layout.short ? 16 : 22) * k, face = (layout.short ? 56 : 84) * k;
   const [shared, setShared] = useState(false);
@@ -623,6 +576,8 @@ function GameModal({ game, onMap, onMini, settings }) {
       </>
     );
   } else if (modal.type === 'win') {
+    // La prima volta che bastano le stelle si va dritti da Nonno Gennaro; poi basta un avviso, che si può toccare.
+    const work = !daily && !modal.mini ? nextWork(game.progress) : null, ready = work && canWork(game.progress), first = ready && !Object.keys(game.progress.works).length;
     body = (
       <>
         {/* In ordine inverso: l'insegna sta sopra, ma si disegna dopo i raggi. */}
@@ -649,6 +604,14 @@ function GameModal({ game, onMap, onMini, settings }) {
           </View>
         )}
         <Won list={modal.trophies} />
+        {first ? <Text style={styles.small}>Nonno Gennaro ha visto le tue stelle: ti aspetta nella sua pizzeria.</Text>
+          : ready ? (
+            <Pressable onPress={onPlace} accessibilityRole="button" style={({ pressed }) => [styles.wonRow, styles.work, pressed && { transform: [{ translateY: 2 }] }]}>
+              <Avatar id="gennaro" mood="happy" size={36 * k} />
+              <View style={{ flex: 1 }}><Text style={styles.wonL}>La pizzeria</Text><Text style={styles.wonT}>Hai le stelle per {work.name}</Text></View>
+              <Text style={styles.workGo}>Vai ›</Text>
+            </Pressable>
+          ) : work && modal.gained > 0 ? <Text style={styles.small}>Per {work.name} della pizzeria: {freeStars(game.progress)} {freeStars(game.progress) === 1 ? 'stella' : 'stelle'} su {work.cost}.</Text> : null}
         {modal.mini && <Text style={styles.small}>Hai servito {game.lvlIdx + 1} ordini: c’è un mini gioco bonus, “{MINIS[modal.mini].name}”.</Text>}
         <View style={styles.btns}>
           <Btn alt label={shared ? 'Condiviso!' : 'Condividi'} onPress={async () => {
@@ -656,7 +619,7 @@ function GameModal({ game, onMap, onMini, settings }) {
           }} />
           {daily ? <Btn label="Vai agli ordini" onPress={onMap} />
             : modal.mini ? <Btn icon={MINIS[modal.mini].icon} label="Bonus!" onPress={() => onMini(modal.mini)} />
-              : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
+              : first ? <Btn label="Vai in pizzeria" onPress={onPlace} /> : <Btn label="Prossimo ordine" onPress={() => game.next()} />}
         </View>
         {modal.mini && (
           <Pressable onPress={() => game.next()} style={styles.reset} hitSlop={8} accessibilityRole="button">
@@ -740,7 +703,6 @@ const styles = StyleSheet.create({
   order: { backgroundColor: C.cream, backgroundImage: G.paper, paddingTop: 13, paddingBottom: 5, paddingHorizontal: 12, gap: 6, boxShadow: '0 5px 8px rgba(20,5,0,.5)' },
   orderTop: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
   goalsRow: { gap: 3 },
-  faceWrap: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#f0c680', backgroundImage: G.portrait, borderWidth: 2, borderColor: '#fff', boxShadow: '0 0 0 1.5px #b98a4d, 0 2px 3px rgba(80,40,10,.35)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   orderNo: { color: C.tomato, fontFamily: F.bodyBold, fontSize: 11.5 },
   orderTitle: { color: C.wood, fontFamily: F.display, fontSize: 18.5, marginTop: -1 },
   orderSay: { color: C.wood, fontFamily: F.bodyItalic, fontSize: 13, opacity: 0.85, lineHeight: 17, minHeight: 34 }, // sempre 2 righe: la scacchiera non salta
@@ -776,6 +738,8 @@ const styles = StyleSheet.create({
   priceT: { color: C.wood, fontFamily: F.display, fontSize: 14, includeFontPadding: false },
   wonBox: { alignSelf: 'stretch', gap: 7, marginTop: 8 },
   wonRow: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.saffron, backgroundImage: G.gold, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: C.saffronEdge },
+  work: { alignSelf: 'stretch', marginTop: 10 },
+  workGo: { color: C.tomatoDark, fontFamily: F.display, fontSize: 17 },
   wonL: { color: C.wood, fontFamily: F.body, fontSize: 11.5, opacity: 0.85 },
   wonT: { color: C.wood, fontFamily: F.display, fontSize: 16.5 },
   rushBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },

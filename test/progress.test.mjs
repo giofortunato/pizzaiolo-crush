@@ -6,7 +6,9 @@ import {
   emptyProgress, sanitize, recordWin, totalStars, totalScore,
   dayKey, dayNumber, isDay, seeded, dailyLevel, dailyDone, dailyStreak, recordDaily, recordRush, dailyCoins, untilTomorrow,
   TROPHIES, checkTrophies, servedRecipes, bestStars, bestScore, recordMini, patience, recordLoss, dice, dailyLuck,
+  freeStars, nextWork, canWork, doWork,
 } from '../src/progress.js';
+import { WORKS, ALL_DONE, capital } from '../src/works.js';
 import { una, laSua, servita, midName } from '../src/words.js';
 
 const current = () => ({ lvlIdx: 6, score: 120, moves: 9, extra: 2, got: { 0: 5, 8: 2 }, nonnoCount: 0, made: { fire: 1, bomb: 0, pala: 0 }, burn: 2, bells: 1, sinceBell: 3, grid: newBoard(LEVELS[6]) });
@@ -262,4 +264,60 @@ test('ogni cliente ha tutte le sue battute, abbastanza corte da stare sulla coma
   for (const l of LEVELS) for (const k of ['hi', 'half', 'low', 'win', 'lose']) {
     assert.ok(l[k] && l[k].length <= 56, `${l.who}: ${k}`);
   }
+});
+
+// ---------- la pizzeria ----------
+const starred = (n) => ({ ...emptyProgress(), unlocked: Math.ceil(n / 3), stars: Object.fromEntries(Array.from({ length: Math.ceil(n / 3) }, (_, i) => [i, Math.min(3, n - i * 3)])) });
+
+test('pizzeria: i lavori si fanno in ordine e si pagano con le stelle, che agli ordini restano', () => {
+  let p = starred(2);
+  assert.equal(freeStars(p), 2);
+  assert.equal(nextWork(p).id, 'clean');
+  p = doWork(p);
+  assert.deepEqual(p.works, { clean: true });
+  assert.equal(totalStars(p), 2, 'le stelle degli ordini non si toccano');
+  assert.equal(freeStars(p), 1);
+  assert.equal(nextWork(p).id, 'lights');
+  assert.equal(canWork(p), false, 'le luci costano 2');
+  assert.equal(doWork(p), p, 'senza stelle non succede niente');
+  p = recordWin(p, 1, 1, 100).progress;
+  assert.equal(canWork(p), true);
+});
+
+test('pizzeria: la prima stella basta per cominciare, e servendo tutti gli ordini si finisce', () => {
+  assert.equal(WORKS[0].cost, 1);
+  const total = WORKS.reduce((n, w) => n + w.cost, 0);
+  assert.ok(total <= LEVELS.length * 2, `costa ${total}: con due stelle a ordine non si finisce in un giro`);
+  let p = starred(total), n = 0;
+  while (canWork(p)) { p = doWork(p); n++; }
+  assert.equal(n, WORKS.length);
+  assert.equal(nextWork(p), null);
+  assert.equal(freeStars(p), 0);
+  assert.equal(doWork(p), p);
+  const { won } = checkTrophies(p);
+  assert.ok(won.some((t) => t.id === 'room'), 'pizzeria finita: arriva il traguardo');
+  assert.ok(!checkTrophies(starred(total)).won.some((t) => t.id === 'room'));
+});
+
+test('pizzeria: il salvataggio tiene i lavori veri, e chi giocava da prima parte da capo con le sue stelle', () => {
+  const saved = JSON.parse(JSON.stringify({ ...starred(9), works: { clean: true, lights: 'sì', piscina: true } }));
+  assert.deepEqual(sanitize(saved).works, { clean: true });
+  delete saved.works;
+  const old = sanitize(saved);
+  assert.deepEqual(old.works, {});
+  assert.equal(freeStars(old), 9);
+  // Mai sotto zero, nemmeno con un salvataggio strano.
+  assert.equal(freeStars({ ...emptyProgress(), works: { sign: true } }), 0);
+});
+
+test('pizzeria: ogni lavoro ha i suoi testi, abbastanza corti da stare nel foglio', () => {
+  assert.equal(new Set(WORKS.map((w) => w.id)).size, WORKS.length);
+  for (const w of WORKS) {
+    assert.ok(w.ask.length <= 96 && w.done.length <= 96, `${w.id}: frase troppo lunga`);
+    assert.ok(w.go.length <= 20, `${w.id}: pulsante troppo lungo`);
+    assert.match(w.name, /^(il |lo |la |i |le |l’)/, `${w.id}: serve l'articolo`);
+    for (const s of [w.ask, w.done, w.go, w.name]) assert.ok(!s.includes("'"), `${w.id}: apostrofo dritto in "${s}"`);
+  }
+  assert.ok(ALL_DONE.length <= 96);
+  assert.equal(capital('l’insegna'), 'L’insegna');
 });

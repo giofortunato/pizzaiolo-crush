@@ -7,12 +7,14 @@
 //   trophies: traguardi raggiunti (id -> true), vedi TROPHIES
 //   rush: record dell'Ora di punta
 //   mini: record dei mini giochi bonus
+//   works: lavori fatti nella pizzeria di Nonno Gennaro (id -> true), vedi works.js
 //   daily: ultimo giorno in cui hai servito la pizza del giorno, e da quanti giorni di fila
 //   fails[i]: sconfitte di fila sull'ordine i (si azzerano servendolo), vedi "pazienza"
 //   current: la partita lasciata a metà, o null
 import { N, LEVELS, levelFor } from './data.js';
 import { validGrid, plainCell } from './rules.js';
 import { MINIS } from './minigames.js';
+import { WORKS } from './works.js';
 
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -31,7 +33,7 @@ const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
 export const emptyProgress = () => ({
   unlocked: 0, stars: {}, best: {}, coins: START_COINS,
-  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {}, mini: emptyMini(), fails: {},
+  stats: emptyStats(), rush: 0, daily: { last: null, streak: 0 }, trophies: {}, mini: emptyMini(), fails: {}, works: {},
 });
 const emptyMini = () => ({ best: Object.fromEntries(Object.keys(MINIS).map((k) => [k, 0])) });
 
@@ -161,9 +163,10 @@ function cleanCurrent(cur) {
   };
 }
 
-function cleanTrophies(t) {
+// Traguardi e lavori: solo quelli che esistono.
+function cleanDone(done, all) {
   const out = {};
-  if (t && typeof t === 'object') for (const tr of TROPHIES) if (t[tr.id] === true) out[tr.id] = true;
+  if (done && typeof done === 'object') for (const { id } of all) if (done[id] === true) out[id] = true;
   return out;
 }
 
@@ -191,9 +194,10 @@ export function sanitize(data) {
     stats: { ...Object.fromEntries(STATS.map((k) => [k, isCount(st[k]) ? st[k] : 0])) },
     rush: isCount(data.rush) ? data.rush : 0,
     daily: { last, streak: last && isCount(dl.streak) ? dl.streak : 0 },
-    trophies: cleanTrophies(data.trophies),
+    trophies: cleanDone(data.trophies, TROPHIES),
     mini: cleanMini(data.mini),
     fails: cleanMap(data.fails, isCount),
+    works: cleanDone(data.works, WORKS),
     current: cleanCurrent(data.current),
   };
 }
@@ -220,6 +224,14 @@ export function recordWin(p, idx, stars, score) {
 export const totalStars = (p) => sum(p.stars);
 export const totalScore = (p) => sum(p.best);
 
+// ---------- la pizzeria ----------
+// I lavori si pagano con le stelle degli ordini, che restano dove sono: qui si conta solo quante ne sono già servite.
+export const freeStars = (p) => Math.max(0, totalStars(p) - WORKS.reduce((n, w) => n + (p.works[w.id] ? w.cost : 0), 0));
+// Il prossimo lavoro (null se la pizzeria è finita), e se le stelle bastano per farlo.
+export const nextWork = (p) => WORKS.find((w) => !p.works[w.id]) || null;
+export const canWork = (p) => { const w = nextWork(p); return !!w && freeStars(p) >= w.cost; };
+export const doWork = (p) => (canWork(p) ? { ...p, works: { ...p.works, [nextWork(p).id]: true } } : p);
+
 // ---------- traguardi ----------
 // Ognuno si raggiunge una volta sola e dà `coins` gettoni. `value(p)` dice a che punto sei, `goal` dove arrivare.
 const maxOver = (o) => Math.max(0, ...Object.values(o));
@@ -241,6 +253,7 @@ export const TROPHIES = [
   { id: 'pala20', icon: 'pala', name: 'Pala d\'oro', desc: 'Prepara 20 Pale', goal: 20, coins: 3, value: (p) => p.stats.pala },
   { id: 'streak7', icon: 'calendar', name: 'Tutti i giorni', desc: 'Servi la pizza del giorno 7 giorni di fila', goal: 7, coins: 3, value: (p) => p.stats.streak },
   { id: 'rush', icon: 'timer', name: 'Sala piena', desc: 'Fai 2000 punti nell\'Ora di punta', goal: 2000, coins: 3, value: (p) => p.rush },
+  { id: 'room', icon: 'trophy', name: 'Come nuova', desc: 'Rimetti a nuovo la pizzeria di Nonno Gennaro', goal: WORKS.length, coins: 10, value: (p) => Object.keys(p.works).length },
   { id: 'book', icon: 'orders', name: 'Ricettario completo', desc: 'Servi tutte le pizze del ricettario', goal: LEVELS.length, coins: 5, value: servedRecipes },
 ];
 

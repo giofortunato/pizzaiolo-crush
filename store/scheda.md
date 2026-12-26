@@ -46,10 +46,13 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 > 30 ORDINI, E POI SI RICOMINCIA PIÙ DIFFICILE
 > Ingredienti sotto chiave, impasto da cuocere, carbone che si allarga se non lo togli: ogni ordine ha la sua sfida. Fino a 3 stelle per pizza, e un nuovo giro più difficile quando li hai serviti tutti.
 >
+> RIMETTI A NUOVO LA PIZZERIA
+> Nonno Gennaro ti affida il suo vecchio locale. Con le stelle degli ordini riaccendi il forno, apparecchi i tavoli, rifai il banco di marmo, fino all'insegna: dodici lavori, e a ogni lavoro la sala cambia davanti ai tuoi occhi.
+>
 > OGNI GIORNO
 > • Pizza del giorno: uguale per tutti, vale gettoni e allunga la serie.
 > • Ora di punta: 60 secondi per fare più punti che puoi.
-> • 14 traguardi da raggiungere e un ricettario da completare.
+> • 15 traguardi da raggiungere e un ricettario da completare.
 >
 > GETTONI E ATTREZZI
 > Le stelle nuove valgono gettoni. Spendili per il Coltello, la Forchetta o un po' di legna per avere 5 mosse in più.

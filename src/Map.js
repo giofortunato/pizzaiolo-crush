@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
-import { totalStars, totalScore, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins, untilTomorrow } from './progress';
+import { totalStars, totalScore, nextWork, canWork, freeStars, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins, untilTomorrow } from './progress';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, G } from './theme';
 import { Text, TextMax } from './Text';
@@ -31,7 +31,7 @@ const EDGE = { next: '#f2b437', shut: '#a5865c', done: '#c3e0b6' };
 
 // La mappa: impostazioni, pizza del giorno, ora di punta e gli ordini, appesi in fila ai reggicomande.
 // Quelli serviti mostrano le stelle (si possono rifare per migliorarle), il prossimo è in evidenza, gli altri chiusi.
-export default function LevelMap({ game, onPick, onBook, settings, layout }) {
+export default function LevelMap({ game, onPick, onBook, onPlace, settings, layout }) {
   const { k, mapCols: cols } = layout, styles = sheet(k), edge = styles.wrap.paddingHorizontal;
   const listW = layout.colW - 2 * edge, nodeW = Math.floor((listW - (cols - 1) * styles.row.gap) / cols);
   const insets = useSafeAreaInsets(), side = (layout.width - layout.colW) / 2 + edge; // `side`: quanto manca dall'elenco al bordo dello schermo
@@ -50,6 +50,22 @@ export default function LevelMap({ game, onPick, onBook, settings, layout }) {
   const today = dayKey(new Date(now));
   const daily = dailyLevel(today).lvl, dailyOk = dailyDone(p, today), streak = dailyStreak(p, today);
   const rushOpen = p.unlocked >= RUSH_UNLOCK;
+  // La pizzeria: se c'è un lavoro da fare la comanda resta ferma sopra l'elenco, altrimenti è la prima dell'elenco.
+  const work = nextWork(p), ready = canWork(p), placeOpen = p.unlocked > 0;
+  const place = (
+    <View style={styles.row}>
+      <Ticket
+        width={listW} look={!placeOpen ? 'shut' : ready && 'next'} style={styles.special} disabled={!placeOpen} onPress={onPlace} accessibilityRole="button" accessibilityState={{ disabled: !placeOpen }}
+      >
+        {placeOpen ? <View style={[styles.face, styles.nonno]}><Avatar id="gennaro" mood={ready ? 'happy' : null} size={38 * k} /></View> : <Icon name="lock" size={42 * k} />}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.specialT}>La pizzeria di Nonno Gennaro</Text>
+          <Text style={styles.specialS}>{!placeOpen ? 'Servi il primo ordine per aprirla.' : !work ? 'Come nuova! Passa a vedere chi c’è.' : ready ? `Hai le stelle per ${work.name}: tocca per cominciare.` : `Prossimo lavoro: ${work.name}. Hai ${qty(freeStars(p), 'stella', 'stelle')} su ${work.cost}.`}</Text>
+        </View>
+      </Ticket>
+      <Rail side={side} />
+    </View>
+  );
   // Si apre già scorsa sull'ordine da giocare (quello in corso, o il prossimo), una volta sola.
   const target = resumable >= 0 ? resumable : p.unlocked;
   const scroll = useRef(null), scrolled = useRef(false);
@@ -95,8 +111,11 @@ export default function LevelMap({ game, onPick, onBook, settings, layout }) {
       </View>
       </TextMax.Provider>
 
+      {ready && <View style={styles.pinned}>{place}</View>}
+
       {/* Largo quanto lo schermo, così i reggicomande arrivano ai bordi, e fino in fondo, sotto la barra del telefono. */}
       <ScrollView ref={scroll} style={{ marginHorizontal: -side, marginBottom: -insets.bottom }} contentContainerStyle={[styles.list, { paddingHorizontal: side, paddingBottom: 24 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+        {!ready && place}
         <View style={styles.row}>
           <Ticket
             width={listW} look={dailyOk && 'done'} style={styles.special} onPress={() => onPick('daily')} accessibilityRole="button"
@@ -203,7 +222,8 @@ const styles = StyleSheet.create({
   next: { backgroundColor: C.saffron, backgroundImage: G.gold, boxShadow: '0 5px 7px rgba(20,5,0,.5), 0 0 16px 3px rgba(255,190,60,.55)' },
   shut: { backgroundColor: C.kraft, backgroundImage: G.kraft },
   done: { backgroundColor: '#dcefd3', backgroundImage: 'linear-gradient(180deg, #eaf6e4 0%, #c3e0b6 100%)' },
-  // Pizza del giorno e ora di punta: comande larghe in cima alla lista.
+  pinned: { paddingTop: 12, zIndex: 1 },
+  // La pizzeria, la pizza del giorno e l'ora di punta: comande larghe in cima alla lista.
   special: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingTop: 14, paddingBottom: 5, paddingHorizontal: 12, minHeight: 62 },
   specialT: { color: C.wood, fontFamily: F.display, fontSize: 17 },
   specialS: { color: C.wood, fontFamily: F.body, fontSize: 12.5, opacity: 0.85, lineHeight: 16 },
@@ -213,6 +233,7 @@ const styles = StyleSheet.create({
   dull: { color: C.kraftInk },
   ob: { position: 'absolute', right: 4, top: 11, flexDirection: 'column', gap: 1 },
   face: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#f0c680', backgroundImage: G.portrait, borderWidth: 2, borderColor: '#fff', boxShadow: '0 0 0 1.5px #b98a4d', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  nonno: { width: 42, height: 42, borderRadius: 21 },
   shutIcon: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', opacity: 0.8 },
   pizza: { color: C.wood, fontFamily: F.display, fontSize: 14, lineHeight: 16, textAlign: 'center', textAlignVertical: 'center', marginTop: 5, minHeight: 32 },
   stars: { flexDirection: 'row', marginTop: 3 },

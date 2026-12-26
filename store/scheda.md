@@ -91,7 +91,7 @@ Sono già nel gioco, in fondo alla schermata Ordini, e nel README. Le tracce Pix
 
 ## Immagini
 
-Gli screenshot sono in `store/screenshot/`, cinque per misura e già numerati nell'ordine in cui caricarli (titolo, gioco, ordini, cliente, pizza servita):
+Gli screenshot sono in `store/screenshot/`, sette per misura e già numerati nell'ordine in cui caricarli (titolo, gioco, pizzeria con i lavori a metà, pizzeria finita, ordini, cliente, pizza servita):
 - iPhone 6,3", obbligatoria su App Store Connect ("display medio"), file `iphone63-*`: 1206×2622
 - iPhone 6,9", facoltativa ("display grande"), file `iphone-*`: 1320×2868
 - iPad 13", obbligatoria: 2064×2752

@@ -48,8 +48,8 @@ quando inforni e si ferma a pizza finita. È accesa di serie. Effetti, musica e 
 suo, dalle impostazioni della schermata Ordini o dalla pausa; l'altoparlante in partita zittisce tutto e poi riaccende
 quello che era acceso.
 
-Sul telefono i brani sono dentro l'app. Sul web all'avvio si scarica solo quello del menu, gli altri quando si apre un
-ordine che li usa. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
+Sul telefono i brani sono dentro l'app. Sul web quello del menu si scarica quando compare la schermata iniziale, gli
+altri quando si apre un ordine che li usa. Ogni pizza ha un "umore" (`mood` in `src/data.js`), che sceglie il brano:
 
 Gli umori vanno a blocchi di ordini vicini, così la musica non cambia a ogni pizza:
 

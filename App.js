@@ -186,10 +186,13 @@ function Root() {
     return () => { alive = false; if (sub && sub.remove) sub.remove(); };
   }, [game]);
 
+  // Si comincia quando c'è tutto. Se i font non arrivano (es. senza rete sul web) si parte lo stesso con quelli di sistema.
+  const shown = ready && artReady && (fontsLoaded || !!fontError);
   // Musica del menu su schermata iniziale e mappa; in partita la sceglie l'ordine (al momento di infornare).
+  // Non prima che si veda qualcosa: sul web è il file più pesante, e scaricarla subito fa aspettare il resto.
   useEffect(() => {
-    if (ready && screen !== 'game') playMusic(screen === 'mini' ? 'mini' : 'menu', screen === 'mini');
-  }, [ready, screen]);
+    if (shown && screen !== 'game') playMusic(screen === 'mini' ? 'mini' : 'menu', screen === 'mini');
+  }, [shown, screen]);
 
   // Tasto (o gesto) Indietro di Android: si torna alla schermata prima. Senza questo chiuderebbe il gioco, e basta
   // trascinare una tessera partendo dal bordo dello schermo per farlo scattare (vedi Game.back).
@@ -205,8 +208,7 @@ function Root() {
     return () => sub.remove();
   }, [ready, screen, game]);
 
-  // Se i font non arrivano (es. senza rete sul web) si parte lo stesso con quelli di sistema.
-  if (!ready || !artReady || (!fontsLoaded && !fontError)) return <View style={styles.root}><Loading /></View>;
+  if (!shown) return <View style={styles.root}><Loading /></View>;
 
   const settings = {
     effects, music, haptics,

@@ -7,6 +7,7 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 | Campo | Valore |
 |---|---|
 | Nome (max 30) | Pizzaiolo Pazzo |
+| Nome sull'App Store in italiano | Pizzaiolo Pazzo: Match 3 (senza aggiunta il nome è già preso da un'altra app) |
 | ID app (iOS e Android) | `com.giofortunato.pizzaiolopazzo` |
 | Categoria | Giochi › Rompicapo (secondaria: Casual) |
 | Prezzo | Gratis, senza pubblicità e senza acquisti in-app |
@@ -19,7 +20,7 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 
 ## App Store (iPhone e iPad)
 
-**Sottotitolo** (max 30): `Puzzle match-3 tra le pizze`
+**Sottotitolo** (max 30): `Rimetti a nuovo la pizzeria`
 
 **Testo promozionale** (max 170, si cambia senza nuova versione):
 > Ogni giorno una pizza nuova, uguale per tutti. Servila per tenere viva la serie e guadagnare gettoni!

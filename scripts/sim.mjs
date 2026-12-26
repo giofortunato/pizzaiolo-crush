@@ -9,22 +9,27 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { LEVELS, COAL, DOUGH, COAL_TURNS } from '../src/data.js';
 import { BELL_EVERY, BELL_MAX, BELL_MOVES, MINI_UNLOCK } from '../src/minigames.js';
 import {
-  keyOf, findMatches, findMoves, swapCells, planSpecials, clearStep, collapse,
+  keyOf, findMatches, findMoves, findMove, swapCells, planSpecials, clearStep, collapse,
   newBoard, reshuffle, comboClear, starsFor, plainCell, goalsOf, goalsDone, spreadCoal, countMade, countOf, countBells, placeBell, isIng,
+  cupsHigh, serveCups,
 } from '../src/rules.js';
 
 const games = +process.argv[2] || 300;
 let seed = 12345;
+export const reseed = (n) => { seed = n; };
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 // Esegue una mossa su `grid` aggiornando `got` e `st` ({ made, burn }), come fa l'app.
-// Restituisce quanto è stata utile: ingredienti richiesti, ostacoli tolti, speciali richieste.
+// Restituisce quanto è stata utile: ingredienti richiesti, ostacoli tolti, caffè scesi, speciali richieste.
 function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
   const pick = () => lvl.types[Math.floor(rnd() * lvl.types.length)];
   const wanted = (t) => !!lvl.need[t] && (got[t] || 0) < lvl.need[t];
+  const high = cupsHigh(grid);
   let useful = 0;
+  const refill = () => { for (const h of collapse(grid).holes) grid[h.r][h.c] = { t: pick(), sp: null, hp: 0, lock: false }; };
   const step = (clear, create) => {
     const res = clearStep(grid, clear, create, wanted);
+    if (res.cat) useful += 2;
     for (const x of res.created) if (lvl.make && lvl.make[x.sp]) useful += 2;
     countMade(st.made, res.created);
     if (lvl.cook) useful += 2 * res.damaged.length; // un colpo all'impasto è già mezzo lavoro
@@ -36,13 +41,14 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
       if (wanted(x.t)) useful++;
       got[x.t] = (got[x.t] || 0) + 1;
     }
-    for (const h of collapse(grid).holes) grid[h.r][h.c] = { t: pick(), sp: null, hp: 0, lock: false };
+    do refill(); while (serveCups(grid).length);
   };
   const a = grid[r1][c1], b = grid[r2][c2];
   swapCells(grid, r1, c1, r2, c2);
   let swapped = [a, b];
   const combo = comboClear(grid, a, b, wanted);
   if (combo) { step(new Set(combo.keys), new Map()); swapped = null; }
+  else if (!findMatches(grid).length) while (serveCups(grid).length) refill(); // un caffè portato giù a mano
   for (;;) {
     const groups = findMatches(grid);
     if (!groups.length) break;
@@ -52,23 +58,25 @@ function play(grid, lvl, got, st, [[r1, c1], [r2, c2]]) {
     step(clear, planSpecials(groups, (r, c) => !!sw && sw.includes(grid[r][c])));
     swapped = null;
   }
+  useful += 2 * (high - cupsHigh(grid)); // un caffè fa poche caselle in tutto: ognuna vale più di un ingrediente
   if (!done(lvl, got, st, grid)) {
     if (st.hit || !countOf(grid, COAL)) st.burn = 0;
     else if (++st.burn >= COAL_TURNS) { st.burn = 0; spreadCoal(grid, rnd); }
   }
   st.hit = false;
-  if (!findMoves(grid, true).length) reshuffle(grid, pick);
+  if (!findMove(grid)) reshuffle(grid, pick);
   return useful;
 }
 
 const done = (lvl, got, st, grid) => goalsDone(goalsOf(lvl, got, st.made, grid));
 const copy = (st) => ({ made: { ...st.made }, burn: st.burn, hit: false, bell: false });
 
-// `onEnd` (facoltativo) riceve gli obiettivi a fine partita: serve per capire cosa manca quando si perde.
+// `onEnd` (facoltativo) riceve gli obiettivi a fine partita, per capire cosa manca quando si perde, e con quante mosse di
+// partenza sarebbe bastato: dando all'ordine mosse in abbondanza, si legge quante servono per ogni percentuale di vittorie.
 // `idx` è la posizione dell'ordine: dal MINI_UNLOCK-esimo in poi compaiono i bollini "+2".
 export function game(lvl, smart, onEnd, idx = 0) {
   const grid = newBoard(lvl, rnd), got = {}, st = { made: {}, burn: 0, hit: false, bell: false };
-  let moves = lvl.moves, extra = 0, bells = 0, since = 0;
+  let moves = lvl.moves, extra = 0, bells = 0, since = 0, least = 0;
   while (moves > 0 && !done(lvl, got, st, grid)) {
     const options = findMoves(grid);
     if (!options.length) break;
@@ -85,10 +93,11 @@ export function game(lvl, smart, onEnd, idx = 0) {
     }
     play(grid, lvl, got, st, move);
     moves--;
+    least = Math.max(least, lvl.moves - moves);
     if (st.bell) { st.bell = false; if (!done(lvl, got, st, grid)) { moves += BELL_MOVES; extra += BELL_MOVES; } }
     else if (idx >= MINI_UNLOCK && bells < BELL_MAX && !countBells(grid) && ++since >= BELL_EVERY && rnd() >= 0.5 && placeBell(grid, rnd)) { bells++; since = 0; }
   }
-  if (onEnd) onEnd(goalsOf(lvl, got, st.made, grid));
+  if (onEnd) onEnd(goalsOf(lvl, got, st.made, grid), least);
   return done(lvl, got, st, grid) ? starsFor(Math.max(0, moves - extra), lvl.moves) : 0;
 }
 

@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { View, Animated, Easing, PanResponder, StyleSheet } from 'react-native';
-import { N, PALA, BOMB, DOUGH, COAL } from './data';
+import { N, PALA, BOMB, DOUGH, COAL, CUP, CAT } from './data';
 import { board } from './art';
 import { Icon, drawing } from './icons';
 import Sprite from './Sprite';
@@ -34,7 +34,7 @@ function Tool({ name, size }) {
 // nell'angolo, tutti con lo stesso tratto: la fiamma del Forno, il lucchetto, il "+2".
 // `mark`: 'sel' = scelta con un tocco, o in attesa di essere scambiata; 'hint' = suggerimento fermo ("riduci movimento").
 const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, mark }) {
-  const g = cell * 0.02, size = cell - 2 * g;
+  const g = cell * 0.02, size = (t === CAT ? 2 : 1) * cell - 2 * g; // il gatto occupa quattro caselle
   // Pala e Bomba si riconoscono dal tipo: quando vengono usate perdono `sp` ma restano a schermo finché spariscono.
   // Un ingrediente con `sp` 'bomb' è diventato una Bomba per la Pala, e sta per scoppiare.
   const tool = t === PALA ? 'pala' : t === BOMB || sp === 'bomb' ? 'bomb' : null;
@@ -43,7 +43,8 @@ const Tile = memo(function Tile({ tile, t, sp, hp, lock, bell, cell, mark }) {
   const tx = useMemo(() => Animated.add(Animated.multiply(tile.cv, cell), PAD + g), [tile, cell, g]);
   const ty = useMemo(() => Animated.add(Animated.multiply(tile.rv, cell), PAD + g), [tile, cell, g]);
   const rotate = useMemo(() => tile.rot.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] }), [tile]);
-  const source = t === DOUGH ? (hp < 2 ? board.doughHalf : board.dough) : t === COAL ? board.coal : drawing(t, size);
+  const source = t === DOUGH ? (hp < 2 ? board.doughHalf : board.dough) : t === COAL ? board.coal
+    : t === CAT ? (hp < 2 ? board.catEye : board.cat) : drawing(t === CUP ? 'coffee' : t, size);
   const round = { borderRadius: size * 0.24 };
   return (
     <Animated.View
@@ -201,7 +202,8 @@ export default function Board({ game, width }) {
     <View style={[styles.inner, { width: inner, height: inner, touchAction: 'none' }]} {...pan.panHandlers}>
       <View style={styles.wood} pointerEvents="none"><Sprite source={board.wood} w={N * cell} /></View>
       <View style={styles.rim} pointerEvents="none" />
-      {[...game.tiles.values()].map((t) => (
+      {/* Il gatto sopra gli altri: quando salta giù passa davanti. */}
+      {[...game.tiles.values()].sort((a, b) => (a.t === CAT) - (b.t === CAT)).map((t) => (
         <Tile key={t.id} tile={t} t={t.t} sp={t.sp} hp={t.hp} lock={t.lock} bell={!!t.bell} cell={cell} mark={mark(t)} />
       ))}
       {/* Le briciole sotto, vampate e punti sopra. */}

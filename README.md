@@ -172,8 +172,13 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 - **Impasto crudo** (dal 7° ordine): non si sposta e non fa fila. Servono due file lì accanto (o due colpi di Forno o di Bomba) per cuocerlo.
 - **Carbone** (dall'11° ordine): non si sposta e non fa fila; una fila lì accanto (o un colpo di Forno o di Bomba) lo toglie.
   Se per 3 mosse non ne togli nessuno, brucia un ingrediente vicino e si allarga.
-- **Obiettivi in più**: alcuni clienti vogliono anche che **cuoci tutto l'impasto** (Napoli, Boscaiola, Friarielli)
-  o vedere **Forni, Bombe o Pale** (per esempio Würstel e patatine, Frutti di mare, Pizza del Nonno). Si leggono sulla comanda.
+- **Caffè** (dal 16° ordine): è un obiettivo in più. Parte dalla prima riga, non fa fila e niente lo toglie: va fatto scendere fino
+  all'ultima, da dove va al cliente (100 punti). Scende quando togli quello che ha sotto, oppure trascinandolo giù di una casella:
+  costa una mossa, ma così non resta mai incastrato.
+- **Gatto** (dal 20° ordine): dorme in fondo al tagliere, su quattro caselle, e niente lo sposta. Ogni fila lì accanto (o colpo di
+  Forno, di Bomba o di Forchetta) lo disturba: alla seconda apre un occhio, alla terza se ne va e lascia libero il posto.
+- **Obiettivi in più**: alcuni clienti vogliono anche che **cuoci tutto l'impasto** (Napoli, Boscaiola, Friarielli),
+  vedere **Forni, Bombe o Pale** (per esempio Würstel e patatine, Frutti di mare, Pizza del Nonno) o il **caffè**. Si leggono sulla comanda.
 - **Gettoni**: uno per ogni stella nuova, uno per ogni record battuto rigiocando un ordine o nell'Ora di punta,
   due per la pizza del giorno (più tre ogni 7 giorni di fila). Si spendono in attrezzi che non consumano mosse e non
   fanno allargare il carbone:
@@ -202,17 +207,18 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 
 ```bash
 npm test          # regole, progressi e motore (node:test, nessuna dipendenza in più)
-npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocando con attenzione (circa 20 secondi)
+npm run sim       # percentuale di vittorie per ordine, giocando a caso e giocando con attenzione (circa un minuto)
 ```
 
 Quando aggiungi o modifichi un ordine in `src/data.js`, lancia `npm run sim` e regola `need` e `moves`
 finché la percentuale "a caso" scende piano piano da un ordine al successivo.
 Il simulatore conta anche il bollino "+2" dal 6° ordine, non le mosse regalate dal cliente paziente. Curva di riferimento "a caso": da ~99% (ordine 1)
-a ~55% (12), ~30% (20), ~20% (25-29) e ~10% per la Pizza dello Chef, che chiude il primo giro.
+a ~55% (12), ~35% (16-22), ~25% (23-28) e ~10% per la Pizza dello Chef, che chiude il primo giro; "con attenzione" sempre sopra l'80%.
+Il primo ordine con una novità (16, 20) è un po' più facile di quello prima: c'è già una cosa da imparare.
 
 ## Prossimi passi possibili
 
 - Un secondo locale da rimettere a nuovo: finita la pizzeria, le stelle in più non servono
 - Classifica della pizza del giorno per città (serve un backend)
-- Ostacolo fisso sulla scacchiera ("cella bruciata"): richiede una gravità diversa
+- Macchie di sugo sul tagliere, che si puliscono con una fila lì sopra
 - Altri obiettivi (cliente allergico, punteggio minimo)

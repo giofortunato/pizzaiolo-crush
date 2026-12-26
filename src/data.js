@@ -6,6 +6,10 @@ export const BOMB = 100;
 export const DOUGH = 98; // impasto crudo: un ostacolo, non un ingrediente
 export const COAL = 97; // carbone: ingrediente bruciato, un ostacolo che si allarga
 export const COAL_TURNS = 3; // mosse senza togliere carbone prima che se ne bruci un altro
+export const CUP = 96; // il caffè del cliente: non fa fila, va fatto scendere fino all'ultima riga
+export const CAT = 95; // il gatto che dorme: occupa quattro caselle finché non lo si disturba abbastanza
+export const CAT_AT = [6, 3]; // dove dorme: in fondo, al centro (riga e colonna della sua casella in alto a sinistra)
+export const CAT_NAPS = 3; // file lì accanto prima che se ne vada
 
 // Ingredienti: l'icona disegnata di ciascuno è INGREDIENTS[i] in src/icons.js (stesso ordine).
 export const T = [
@@ -47,9 +51,11 @@ export const T = [
 //   dough: quanti panetti di impasto crudo (non si spostano; servono due file lì accanto per cuocerli)
 //   coal: quanti pezzi di carbone (non si spostano, una fila accanto li toglie; se per COAL_TURNS mosse
 //         non ne togli nessuno, il carbone brucia un ingrediente vicino)
+//   cat: true   un gatto dorme su quattro caselle: ogni fila lì accanto lo disturba, alla terza se ne va
 // Obiettivi in più, oltre agli ingredienti di `need`:
 //   cook: true    bisogna cuocere tutto l'impasto crudo
 //   make: { fire, bomb, pala }   quanti Forni, Bombe e Pale il cliente vuole vedere
+//   cups: quanti caffè portare in fondo alla scacchiera (partono dalla prima riga)
 export const LEVELS = [
   {
     pizza: 'Margherita', mood: 'napoletana', face: 'marco', who: 'Marco', types: [0, 1, 2, 3, 4],
@@ -171,10 +177,11 @@ export const LEVELS = [
     wow: 'Uè, piano! Il forno è d’epoca!',
     win: 'Bravo. Mo sì che sei un pizzaiolo.', lose: 'Eh no. Si ricomincia dalla farina.',
   },
-  // ---------- secondo giro: nuovi clienti e ingredienti (17-25 in T) ----------
+  // ---------- nuovi clienti e ingredienti (17-25 in T) ----------
+  // Due novità: qui il caffè, dalla Salsiccia e friarielli il gatto. Poi si mescolano con gli ostacoli di prima.
   {
     pizza: 'Bufalina', mood: 'lenta', face: 'carla', who: 'Carla (influencer)', she: true, types: [0, 1, 2, 4, 3, 7],
-    need: { 0: 19, 1: 22, 2: 12 }, moves: 17, locks: 4, coal: 2,
+    need: { 0: 19, 1: 22, 2: 12 }, moves: 22, cups: 1,
     hi: 'Bella da fotografare, mi raccomando!',
     half: 'Fermi tutti: storia per i follower!', low: 'Sono in diretta, non farmi fare brutta figura!',
     wow: 'Rifallo, che non stavo filmando!',
@@ -190,7 +197,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Ortolana', mood: 'mare', face: 'vale', who: 'Vale', she: true, types: [0, 9, 23, 25, 10, 2],
-    need: { 9: 14, 23: 17, 25: 17 }, moves: 15, locks: 5, make: { fire: 2 },
+    need: { 9: 14, 23: 17, 25: 17 }, moves: 16, locks: 5, make: { fire: 2 },
     hi: 'Tutte verdure dell\'orto, niente formaggio!',
     half: 'Che colori! Sembra il mio orto.', low: 'Forza, che le verdure appassiscono!',
     wow: 'Che raccolto!',
@@ -198,7 +205,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Crudo e rucola', mood: 'napoletana', face: 'rossi', who: 'Il dottor Rossi', types: [0, 1, 19, 20, 4, 3],
-    need: { 1: 17, 19: 19, 20: 17 }, moves: 16, coal: 3,
+    need: { 1: 17, 19: 19, 20: 17 }, moves: 20, coal: 3, cups: 1,
     hi: 'Il crudo va messo dopo la cottura. Lo dico da medico.',
     half: 'Il paziente reagisce bene alla cura.', low: 'Presto, la stiamo perdendo!',
     wow: 'Mi è salita la pressione!',
@@ -206,7 +213,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Salsiccia e friarielli', mood: 'napoletana', face: 'tonino', who: 'Tonino', types: [0, 1, 24, 15, 5, 7],
-    need: { 1: 17, 24: 19, 15: 19 }, moves: 18, dough: 2, coal: 2, cook: true,
+    need: { 1: 17, 24: 19, 15: 19 }, moves: 17, cat: true,
     hi: 'Salsiccia e friarielli, la regina dell\'inverno.',
     half: 'Maronn’, che profumo…', low: 'Uagliò, mo o mai più!',
     wow: 'Maronn’, che botta!',
@@ -222,7 +229,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Pistacchio e mortadella', mood: 'lenta', face: 'matteo', who: 'Matteo (da Milano)', types: [1, 21, 22, 2, 3, 4],
-    need: { 1: 19, 22: 19, 21: 17 }, moves: 16, coal: 3, dough: 2,
+    need: { 1: 19, 22: 19, 21: 17 }, moves: 21, dough: 3, cups: 1,
     hi: 'A Milano la fanno gourmet, vediamo qui.',
     half: 'Interessante. Mi sto ricredendo.', low: 'Ho la call tra tre minuti, stringiamo?',
     wow: 'Top. Anzi: super top!',
@@ -230,7 +237,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Calzone', m: true, mood: 'jazz', face: 'toto', who: 'Zio Totò', types: [0, 1, 19, 3, 12, 4],
-    need: { 0: 19, 1: 19, 19: 17, 3: 14 }, moves: 18, dough: 3, cook: true,
+    need: { 0: 19, 1: 19, 19: 17, 3: 14 }, moves: 18, cat: true, dough: 2, cook: true,
     hi: 'Chiuso bene, che dentro deve restare tutto!',
     half: 'Ancora, ancora! Dentro ci sta tutto.', low: 'Ora chiudilo bene, mi raccomando!',
     wow: 'Pizzaioli si nasce!',
@@ -238,7 +245,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Paesana', mood: 'jazz', face: 'ettore', who: 'Ettore il camionista', types: [0, 1, 25, 24, 10, 13],
-    need: { 0: 17, 25: 19, 24: 19, 10: 12 }, moves: 15, locks: 4, coal: 3,
+    need: { 0: 17, 25: 19, 24: 19, 10: 12 }, moves: 23, coal: 3, cups: 2,
     hi: 'Ho tre ore di guida. Riempimi bene.',
     half: 'Ecco, questo sì che è un pieno.', low: 'Sono in doppia fila, sbrigati!',
     wow: 'A tutto gas!',
@@ -246,7 +253,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Prosciutto e funghi', mood: 'piccante', face: 'anna', who: 'Anna (sposina)', she: true, types: [0, 1, 19, 3, 4, 2],
-    need: { 1: 19, 19: 19, 3: 19 }, moves: 18, locks: 5, make: { fire: 3 },
+    need: { 1: 19, 19: 19, 3: 19 }, moves: 19, cat: true, locks: 4, make: { fire: 3 },
     hi: 'La prima pizza da sposati, deve essere perfetta!',
     half: 'Mio marito sta già piangendo. Di gioia!', low: 'Il fotografo aspetta solo noi!',
     wow: 'Viva gli sposi! E viva la pizza!',
@@ -254,7 +261,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Calabrese', mood: 'piccante', face: 'rocco', who: 'Rocco', types: [0, 1, 24, 5, 25, 10],
-    need: { 0: 19, 24: 17, 5: 22 }, moves: 16, coal: 4,
+    need: { 0: 19, 24: 17, 5: 22 }, moves: 18, coal: 4, cups: 1,
     hi: 'Da noi il peperoncino è una religione.',
     half: 'Comincia a pizzicare. Bene.', low: 'Non mi diventare tiepido adesso.',
     wow: 'Questo sì che brucia!',
@@ -262,7 +269,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Primavera', mood: 'mare', face: 'lucia', who: 'Lucia la fiorista', she: true, types: [0, 1, 20, 23, 9, 25],
-    need: { 1: 17, 20: 17, 23: 17, 25: 14 }, moves: 16, dough: 3, locks: 4, cook: true,
+    need: { 1: 17, 20: 17, 23: 17, 25: 14 }, moves: 16, cat: true, dough: 2, locks: 4, cook: true,
     hi: 'Colorata come un mazzo di fiori!',
     half: 'Sta sbocciando!', low: 'Presto, prima che appassisca!',
     wow: 'È esploso un giardino!',
@@ -270,7 +277,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Mare e monti', mood: 'mare', face: 'capitano', who: 'Il capitano', types: [0, 16, 3, 8, 17, 7],
-    need: { 16: 19, 3: 17, 17: 17 }, moves: 14, coal: 3, make: { bomb: 2 },
+    need: { 16: 19, 3: 17, 17: 17 }, moves: 20, cat: true, cups: 1, make: { bomb: 2 },
     hi: 'Mezza mare e mezza monti, come la mia vita.',
     half: 'Terra in vista!', low: 'Tutti ai remi, ci siamo quasi!',
     wow: 'Che cannonata!',
@@ -278,7 +285,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Pizza della festa', mood: 'americana', face: 'maestro', who: 'Il maestro della banda', types: [0, 1, 22, 21, 24, 4],
-    need: { 0: 19, 1: 19, 22: 14, 24: 14 }, moves: 17, dough: 3, coal: 3, locks: 4, cook: true,
+    need: { 0: 19, 1: 19, 22: 14, 24: 14 }, moves: 19, dough: 2, locks: 3, cook: true, cups: 1,
     hi: 'Stasera suoniamo in piazza: pizza per tutta la banda!',
     half: 'Bene così! E ora, crescendo…', low: 'Ultime battute: tutti insieme!',
     wow: 'Fortissimo! Bis!',
@@ -286,7 +293,7 @@ export const LEVELS = [
   },
   {
     pizza: 'Pizza dello Chef', mood: 'americana', face: 'chef', who: 'Lo Chef stellato', types: [0, 1, 19, 20, 21, 18],
-    need: { 0: 22, 1: 22, 19: 17, 20: 14, 18: 14 }, moves: 14, dough: 3, coal: 3, locks: 5, make: { fire: 2 },
+    need: { 0: 22, 1: 22, 19: 17, 20: 14, 18: 14 }, moves: 18, cat: true, coal: 3, locks: 3, cups: 1,
     hi: 'Ho tre stelle. Vediamo se tu ne meriti una.',
     half: 'Mmh. Non male, per uno sconosciuto.', low: 'È qui che si riconosce uno chef.',
     wow: 'Sacrebleu!',

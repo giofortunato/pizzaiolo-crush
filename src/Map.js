@@ -150,6 +150,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
             {Array.from({ length: Math.min(cols, count - r * cols) }, (_, c) => {
               const i = r * cols + c, lvl = levelFor(i);
               const open = i <= p.unlocked, next = i === p.unlocked, stars = p.stars[i] || 0;
+              const signs = ['dough', 'coal', 'cat', 'cups'].filter((o) => lvl[o]); // in quattro si stringono, per non finire sul nome della pizza
               const label = `Ordine ${i + 1}, ${lvl.pizza}` + (open ? (stars ? `, ${stars} ${stars === 1 ? 'stella' : 'stelle'} su 3` : ', da servire') : ', chiuso') + (resumable === i ? ', in corso' : '');
               return (
                 <Ticket
@@ -163,7 +164,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
                   {next && <View style={styles.play}><Enamel r={9 * k} bare /><Text style={styles.playT}>{resumable === i ? 'Riprendi' : 'Gioca'}</Text></View>}
                   {open && !next && resumable === i && <Text style={styles.badge}>in corso</Text>}
                   {/* Gli ingredienti bloccati qui non si segnano: sui foglietti il lucchetto vuol dire "ordine chiuso". */}
-                  {open && (lvl.dough || lvl.coal) ? <View style={styles.ob}>{lvl.dough ? <Icon name="dough" size={18 * k} /> : null}{lvl.coal ? <Icon name="coal" size={18 * k} /> : null}</View> : null}
+                  {open && <View style={styles.ob}>{signs.map((o) => <Icon key={o} name={o === 'cups' ? 'coffee' : o} size={(signs.length > 3 ? 14.5 : 18) * k} />)}</View>}
                 </Ticket>
               );
             })}

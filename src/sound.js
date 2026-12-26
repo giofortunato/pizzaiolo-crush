@@ -55,8 +55,9 @@ export async function initSound() {
 // La musica parte quando si inforna (playMusic con l'umore dell'ordine) e si ferma a pizza finita (stopMusic).
 // Sul telefono i brani sono dentro l'app e si preparano tutti all'avvio (prepareMusic), così all'"Inforna!" sono già
 // carichi: al primo avvio un brano creato all'ultimo momento a volte non si caricava affatto.
-// Sul web andrebbero scaricati (più di 11 MB): all'avvio si prende solo quello del menu, gli altri quando si apre
-// il loro ordine (prepareTrack), cioè un attimo prima che servano.
+// Sul web andrebbero scaricati (più di 11 MB) e si prendono solo quando servono: quello del menu quando compare la schermata
+// iniziale (prima faceva aspettare i caratteri, e tanto il browser non suona finché non si tocca la pagina), gli altri
+// quando si apre il loro ordine (prepareTrack), cioè un attimo prima.
 let mood = null;          // umore richiesto, o null se deve tacere
 let current = null;       // lettore che sta suonando (o sfumando verso il silenzio)
 const tracks = new Map(); // file -> lettore, uno per brano
@@ -94,8 +95,8 @@ function trackFor(src) {
 }
 
 function prepareMusic() {
-  const moods = Platform.OS === 'web' ? ['menu'] : Object.keys(TRACKS).filter((k) => k !== 'mini' || MINI_ON);
-  for (const m of moods) prepareTrack(m);
+  if (Platform.OS === 'web') return;
+  for (const m of Object.keys(TRACKS).filter((k) => k !== 'mini' || MINI_ON)) prepareTrack(m);
 }
 export function prepareTrack(m) { try { trackFor(srcFor(m)); } catch {} }
 

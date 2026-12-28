@@ -87,6 +87,39 @@ def pop(f):
     return tone(0.09, f * 1.6, f, vol=0.6, release=0.8)
 
 
+def blast(dur, dark, tail, seed, vol=1.0):
+    """Un'esplosione. L'altoparlante di un telefono sotto i 400 Hz quasi non suona: qui il colpo basso è spinto fino a distorcere,
+    così nascono le note medie, e il rombo si ferma a `dark` Hz invece di scendere ancora. `tail`: quanto dura, in secondi."""
+    n = int(dur * RATE)
+    out, mid, low, bass, ph = [], 0.0, 0.0, 0.0, 0.0
+    rnd = random.Random(seed)
+    for i in range(n):
+        t = i / RATE
+        x = rnd.uniform(-1, 1)
+        a = 1 - math.exp(-2 * math.pi * (dark + 3200 * math.exp(-t / 0.13)) / RATE)
+        mid += a * (x - mid)
+        low += a * (mid - low)
+        bass += 0.06 * (low - bass)
+        roar = 5 * (low - bass) * math.exp(-t / tail)
+        ph += 2 * math.pi * (52 + 170 * math.exp(-t / 0.05)) / RATE
+        thump = math.tanh(5 * math.sin(ph)) * math.exp(-t / 0.13)
+        crack = x * math.exp(-t / 0.01)
+        out.append(vol * math.tanh(1.7 * (roar + 0.55 * thump + 0.8 * crack)) * min(1.0, (n - i) / (0.12 * RATE)))
+    return out
+
+
+def later(sec, samples):
+    return [0.0] * int(sec * RATE) + samples
+
+
+def fireworks():
+    """Il gran finale: un'esplosione grande e tre più piccole che la inseguono."""
+    out = blast(1.3, 380, 0.34, 7)
+    for sec, more in ((0.13, blast(0.6, 600, 0.16, 11, 0.5)), (0.27, blast(0.7, 520, 0.18, 23, 0.55)), (0.46, blast(0.7, 700, 0.17, 5, 0.4))):
+        out = mix(out, later(sec, more))
+    return [0.72 * math.tanh(1.2 * x) for x in out]
+
+
 def clink(f, vol=0.4):
     """Porcellana: tre note che non vanno d'accordo, le più alte si spengono prima."""
     n = int(0.3 * RATE)
@@ -151,8 +184,10 @@ SOUNDS = {
     'special': lambda: seq(*(tone(0.07, note(n), vol=0.35, release=0.5) for n in ('C6', 'E6', 'G6', 'C7'))),
     # Forno / Pala in azione
     'fire': lambda: mix(noise(0.45, 0.5), tone(0.45, 180, 70, vol=0.25, release=0.8)),
-    # scoppia una Bomba: colpo secco e basso, poi il rombo che si spegne
-    'boom': lambda: mix(mix(noise(0.08, 0.9, 0.95, 0.5), noise(0.75, 0.75, 0.95, 0.05)), tone(0.6, 150, 38, vol=0.75, attack=0.002, release=0.9)),
+    # scoppia una Bomba
+    'boom': lambda: blast(0.8, 420, 0.24, 7, 0.55),
+    # le mosse avanzate scoppiano tutte insieme
+    'finale': fireworks,
     # il caffè arriva al cliente: la tazzina sul piattino
     'cup': lambda: mix(clink(1850), [0.0] * int(0.09 * RATE) + clink(2280, 0.3)),
     # il gatto si muove nel sonno: "mrr?"

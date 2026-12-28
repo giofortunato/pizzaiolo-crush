@@ -1025,6 +1025,7 @@ export class Game {
       this.emit();
       await pause(gap);
     }
+    stopMusic(); // un attimo di silenzio, poi il botto
     await pause(300);
     if (!show.done) {
       const lit = this.grid.flat().filter((x) => x && x.sp).map((x) => keyOf(x.r, x.c));
@@ -1032,7 +1033,7 @@ export class Game {
       this.flames(beams, blasts);
       for (const { x } of removed) this.pop(x);
       if (cat) this.wake(cat);
-      haptic('heavy'); sfx(blasts.length ? 'boom' : 'fire');
+      haptic('heavy'); sfx('finale');
       this.emit();
       await pause(200);
       removed.forEach(({ x }) => this.tiles.delete(x.id));

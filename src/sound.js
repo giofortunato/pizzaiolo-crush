@@ -15,6 +15,7 @@ const SOURCES = {
   special: require('../assets/sounds/special.wav'),
   fire: require('../assets/sounds/fire.wav'),
   boom: require('../assets/sounds/boom.wav'),
+  finale: require('../assets/sounds/finale.wav'),
   cup: require('../assets/sounds/cup.wav'),
   purr: require('../assets/sounds/purr.wav'),
   meow: require('../assets/sounds/meow.wav'),
@@ -159,10 +160,9 @@ export function sfx(name) {
   if (!effectsOn || !ready) return;
   const p = players[name];
   if (!p) return;
-  try {
-    p.seekTo(0).catch(() => {});
-    p.play();
-  } catch {}
+  // Si suona solo quando è tornato davvero all'inizio. Chiesti insieme, su iPhone "suona" arrivava prima: il lettore era ancora
+  // alla fine, si fermava lì, e il suono si sentiva una volta sì e una no.
+  try { p.seekTo(0).then(() => p.play()).catch(() => {}); } catch {}
 }
 
 export function setEffects(value) {

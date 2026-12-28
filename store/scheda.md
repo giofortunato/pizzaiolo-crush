@@ -74,12 +74,19 @@ Testi da copiare in App Store Connect e Google Play Console. I limiti di caratte
 
 ## Questionari
 
-**Privacy di App Store ("etichetta nutrizionale"):** "Dati non raccolti". Il gioco non raccoglie nulla: salvataggi e impostazioni restano sul dispositivo.
+Il gioco non raccoglie nulla di suo: salvataggi e impostazioni restano sul dispositivo. Gli aggiornamenti passano però da Expo, che conserva un codice casuale per ogni installazione e gli errori di avvio. Per Apple e Google questi sono dati raccolti. Le risposte seguono la [guida di Expo](https://docs.expo.dev/eas-update/store-privacy-declarations/), letta il 26 dicembre 2026.
+
+**Privacy di App Store ("etichetta nutrizionale"):** "Sì, raccogliamo dati da questa app".
+- Identificativi › **ID dispositivo**: funzionalità dell'app, analisi.
+- Diagnosi › **Dati sull'arresto anomalo**: funzionalità dell'app.
+- Per tutti e due: non collegati all'identità dell'utente, non usati per il tracciamento.
 
 **Google Play, sicurezza dei dati:**
-- L'app raccoglie o condivide dati utente? **No.**
-- Dati crittografati in transito: non applicabile (nessun dato raccolto).
-- Richiesta di eliminazione dati: non applicabile.
+- L'app raccoglie o condivide dati utente? **Sì.** Raccolti, non condivisi.
+- Dati crittografati in transito? **Sì.**
+- **ID dispositivo o altri ID**: obbligatori; funzionalità dell'app, analisi.
+- Informazioni e prestazioni dell'app › **Log degli arresti anomali**: obbligatori; analisi.
+- Nessuno dei due è trattato in modo temporaneo.
 
 **Classificazione per età:**
 - Apple: nessuna violenza, nessun contenuto per adulti, niente gioco d'azzardo né contatti con sconosciuti → **4+**.

@@ -130,6 +130,7 @@ Per un nuovo ingrediente: metti `nome.svg` in `scripts/art/drawings`, aggiungi i
 | `src/rules.js` | Regole pure, senza React: file, mosse valide, tessere speciali, ostacoli, gravità |
 | `src/progress.js` | Progressi (stelle, record, gettoni, lavori in pizzeria, statistiche, serie giornaliera) e controllo dei salvataggi |
 | `src/sound.js`, `src/haptic.js`, `src/motion.js` | Effetti e musica, vibrazione, "riduci movimento" |
+| `modules/suoni` | Gli effetti sonori su Android, in codice nativo (`SoundPool`). Dove manca (Expo Go, app installate prima della versione che lo contiene) suonano i lettori di `expo-audio` |
 | `src/save.js` | Lettura e scrittura su `AsyncStorage` |
 | `src/layout.js`, `src/sheet.js`, `src/Text.js` | Misure per telefoni piccoli, grandi e tablet, con tutto più grande sull'iPad; testo che segue la dimensione scelta sul telefono, con un massimo |
 | `src/words.js` | Plurali e accordi dei testi ("un'Ortolana", "un Calzone") |

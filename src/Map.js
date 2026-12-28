@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LEVELS, levelFor } from './data';
 import { totalStars, totalScore, nextWork, canWork, freeStars, dayKey, dailyLevel, dailyDone, dailyStreak, dailyCoins, untilTomorrow } from './progress';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,14 @@ function Ticket({ width, look, tilt, style, children, ...press }) {
 }
 const EDGE = { next: '#f2b437', shut: '#a5865c', done: '#c3e0b6' };
 
+// Una fila di comande appesa al suo reggicomande. Il riquadro sporge sopra e sotto, senza spostare niente, per comprendere ombre
+// e bagliori: così la fila si stacca (vedi `detach`) solo quando non se ne vede più nulla. `collapsable` la tiene intera e
+// `box-none` lascia passare i tocchi, perché sporgendo copre il fondo della fila sopra.
+const REACH = 16;
+function Row({ side, style, onLayout, children }) {
+  return <View collapsable={false} pointerEvents="box-none" onLayout={onLayout} style={styles.reach}><View style={style}>{children}<Rail side={side} /></View></View>;
+}
+
 // La mappa: impostazioni, pizza del giorno, ora di punta e gli ordini, appesi in fila ai reggicomande.
 // Quelli serviti mostrano le stelle (si possono rifare per migliorarle), il prossimo è in evidenza, gli altri chiusi.
 export default function LevelMap({ game, onPick, onBook, onPlace, settings, layout }) {
@@ -40,6 +48,9 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
   const [panel, setPanel] = useState(false);
   // Si vedono tutti gli ordini del giro in cui sei; finito un giro compare il successivo, più difficile.
   const count = LEVELS.length * (Math.floor(p.unlocked / LEVELS.length) + 1);
+  // Uscendo dal gioco Android salva lo stato di tutte le viste attaccate, e oltre mezzo megabyte chiude l'app: con 150 ordini
+  // serviti ci si arrivava. Dal terzo giro le file fuori dallo schermo si staccano. Prima no: a ogni rientro le facce si ridisegnano.
+  const [detach] = useState(Platform.OS === 'android' && count > 60);
   const resumable = game.inProgress('level') ? game.lvlIdx : -1;
   // L'ora che passa: aggiorna il conto alla rovescia e, a mezzanotte, la pizza del giorno.
   const [now, setNow] = useState(() => Date.now());
@@ -53,7 +64,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
   // La pizzeria: se c'è un lavoro da fare la comanda resta ferma sopra l'elenco, altrimenti è la prima dell'elenco.
   const work = nextWork(p), ready = canWork(p), placeOpen = p.unlocked > 0;
   const place = (
-    <View style={styles.row}>
+    <Row side={side} style={styles.row}>
       <Ticket
         width={listW} look={!placeOpen ? 'shut' : ready && 'next'} style={styles.special} disabled={!placeOpen} onPress={onPlace} accessibilityRole="button" accessibilityState={{ disabled: !placeOpen }}
       >
@@ -63,8 +74,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
           <Text style={styles.specialS}>{!placeOpen ? 'Servi il primo ordine per aprirla.' : !work ? 'Come nuova! Passa a vedere chi c’è.' : ready ? `Hai le stelle per ${work.name}: tocca per cominciare.` : `Prossimo lavoro: ${work.name}. Hai ${qty(freeStars(p), 'stella', 'stelle')} su ${work.cost}.`}</Text>
         </View>
       </Ticket>
-      <Rail side={side} />
-    </View>
+    </Row>
   );
   // Si apre già scorsa sull'ordine da giocare (quello in corso, o il prossimo), una volta sola.
   const target = resumable >= 0 ? resumable : p.unlocked;
@@ -72,7 +82,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
   const onTarget = (e) => {
     if (scrolled.current || !scroll.current) return;
     scrolled.current = true;
-    const y = e.nativeEvent.layout.y;
+    const y = e.nativeEvent.layout.y + REACH;
     if (y > 300) scroll.current.scrollTo({ y: y - 160, animated: false });
   };
 
@@ -114,9 +124,9 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
       {ready && <View style={styles.pinned}>{place}</View>}
 
       {/* Largo quanto lo schermo, così i reggicomande arrivano ai bordi, e fino in fondo, sotto la barra del telefono. */}
-      <ScrollView ref={scroll} style={{ marginHorizontal: -side, marginBottom: -insets.bottom }} contentContainerStyle={[styles.list, { paddingHorizontal: side, paddingBottom: 24 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} removeClippedSubviews={detach} style={{ marginHorizontal: -side, marginBottom: -insets.bottom }} contentContainerStyle={[styles.list, { paddingHorizontal: side, paddingBottom: 24 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {!ready && place}
-        <View style={styles.row}>
+        <Row side={side} style={styles.row}>
           <Ticket
             width={listW} look={dailyOk && 'done'} style={styles.special} onPress={() => onPick('daily')} accessibilityRole="button"
             accessibilityLabel={`Pizza del giorno: ${daily.pizza}. ${dailyOk ? 'Già servita oggi' : 'Da servire'}. Serie di ${qty(streak, 'giorno', 'giorni')}`}
@@ -130,9 +140,8 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
               </Text>
             </View>
           </Ticket>
-          <Rail side={side} />
-        </View>
-        <View style={styles.row}>
+        </Row>
+        <Row side={side} style={styles.row}>
           <Ticket
             width={listW} look={!rushOpen && 'shut'} style={styles.special} disabled={!rushOpen} onPress={() => onPick('rush')} accessibilityRole="button" accessibilityState={{ disabled: !rushOpen }}
             accessibilityLabel={rushOpen ? `Ora di punta. Record ${p.rush} punti` : `Ora di punta, chiusa: servi ${RUSH_UNLOCK} ordini per aprirla`}
@@ -143,10 +152,9 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
               <Text style={styles.specialS}>{rushOpen ? `60 secondi, più punti che puoi. Record: ${p.rush} (battilo: +1 gettone).` : `Servi ${RUSH_UNLOCK} ordini per aprirla.`}</Text>
             </View>
           </Ticket>
-          <Rail side={side} />
-        </View>
+        </Row>
         {Array.from({ length: Math.ceil(count / cols) }, (_, r) => (
-          <View key={r} style={styles.row} onLayout={Math.floor(target / cols) === r ? onTarget : undefined}>
+          <Row key={r} side={side} style={styles.row} onLayout={Math.floor(target / cols) === r ? onTarget : undefined}>
             {Array.from({ length: Math.min(cols, count - r * cols) }, (_, c) => {
               const i = r * cols + c, lvl = levelFor(i);
               const open = i <= p.unlocked, next = i === p.unlocked, stars = p.stars[i] || 0;
@@ -168,8 +176,7 @@ export default function LevelMap({ game, onPick, onBook, onPlace, settings, layo
                 </Ticket>
               );
             })}
-            <Rail side={side} />
-          </View>
+          </Row>
         ))}
         <View style={styles.footer}>
           <Text style={styles.stats}>
@@ -219,6 +226,7 @@ const styles = StyleSheet.create({
   list: { paddingTop: 12, gap: 11 },
   // Una fila di comande sotto il suo reggicomande (la barra copre i primi punti della carta).
   row: { flexDirection: 'row', gap: 9, paddingTop: 5 },
+  reach: { marginVertical: -REACH, paddingVertical: REACH },
   paper: { flexGrow: 1, backgroundColor: C.cream, backgroundImage: G.paper, boxShadow: '0 5px 7px rgba(20,5,0,.5)' },
   next: { backgroundColor: C.saffron, backgroundImage: G.gold, boxShadow: '0 5px 7px rgba(20,5,0,.5), 0 0 16px 3px rgba(255,190,60,.55)' },
   shut: { backgroundColor: C.kraft, backgroundImage: G.kraft },

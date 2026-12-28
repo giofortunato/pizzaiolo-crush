@@ -210,7 +210,7 @@ test('gran finale: le mosse avanzate diventano punti uno alla volta, senza cambi
   assert.equal(g.score, 1050);
   assert.deepEqual([g.modal.left, g.modal.gifts, g.modal.used, g.modal.bonus], [7, 2, g.startMoves + 2 - 9, 350]);
   assert.deepEqual(g.progress.stats, stats, 'Forni e Bombe dello spettacolo non contano nelle statistiche');
-  assert.ok(log.includes('boom') && log.at(-1) === 'win');
+  assert.deepEqual(log.filter((x) => !x.startsWith('pop')), ['silenzio', 'finale', 'silenzio', 'win'], 'la musica tace prima del botto');
   assert.ok(g.grid.flat().every(Boolean), 'scacchiera piena');
   assert.match(g.shareText(), /Ordine 2: Funghi e olive servita in 12 mosse ⭐⭐ \(1050 punti\)\nhttps:/);
 });

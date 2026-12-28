@@ -1,4 +1,6 @@
 import { AppState, Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { Asset } from 'expo-asset';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TRACKS, DEFAULT_TRACK, MUSIC_VOLUME } from './music';
@@ -15,6 +17,7 @@ const SOURCES = {
   special: require('../assets/sounds/special.wav'),
   fire: require('../assets/sounds/fire.wav'),
   boom: require('../assets/sounds/boom.wav'),
+  finale: require('../assets/sounds/finale.wav'),
   cup: require('../assets/sounds/cup.wav'),
   purr: require('../assets/sounds/purr.wav'),
   meow: require('../assets/sounds/meow.wav'),
@@ -27,6 +30,10 @@ const EFFECTS_KEY = 'pizzaiolo-crush/effects/v1';
 const MUSIC_KEY = 'pizzaiolo-crush/music/v1';
 const MUTE_KEY = 'pizzaiolo-crush/muted/v1'; // il vecchio interruttore degli effetti, che spegneva anche la musica
 const players = {};
+// Su Android gli effetti li suona un modulo nostro (modules/suoni). I lettori di expo-audio sono fatti per la musica: ognuno apre
+// una sessione multimediale di sistema, e a ogni "pop" il telefono le rileggeva tutte, Bluetooth compreso.
+// Dove il modulo non c'è (Expo Go, app installate prima della sua build) restano i lettori di expo-audio.
+const pool = Platform.OS === 'android' ? requireOptionalNativeModule('Suoni') : null;
 // Effetti e musica si accendono e si spengono ognuno per conto suo.
 let effectsOn = true;
 let musicOn = true;
@@ -45,13 +52,17 @@ export async function initSound() {
     await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' });
   } catch {}
   try {
-    for (const k in SOURCES) players[k] = createAudioPlayer(SOURCES[k]);
+    for (const k in SOURCES) { if (pool) loadEffect(k); else players[k] = createAudioPlayer(SOURCES[k]); }
     ready = true;
   } catch {}
   prepareMusic();
   // La musica si ferma quando l'app va in secondo piano e riparte al ritorno.
   AppState.addEventListener('change', syncMusic);
   return { effects: effectsOn, music: musicOn };
+}
+
+async function loadEffect(name) {
+  try { await pool.load(name, (await Asset.fromModule(SOURCES[name]).downloadAsync()).localUri); } catch {}
 }
 
 // ---------- musica ----------
@@ -157,12 +168,12 @@ export function setMusic(value) {
 
 export function sfx(name) {
   if (!effectsOn || !ready) return;
+  if (pool) { pool.play(name).catch(() => {}); return; }
   const p = players[name];
   if (!p) return;
-  try {
-    p.seekTo(0).catch(() => {});
-    p.play();
-  } catch {}
+  // Si suona solo quando è tornato davvero all'inizio. Chiesti insieme, su iPhone "suona" arrivava prima: il lettore era ancora
+  // alla fine, si fermava lì, e il suono si sentiva una volta sì e una no.
+  try { p.seekTo(0).then(() => p.play()).catch(() => {}); } catch {}
 }
 
 export function setEffects(value) {
